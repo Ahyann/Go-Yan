@@ -18,6 +18,7 @@ import KonsolRiwayat from '../components/KonsolRiwayat.jsx'
 import OjekAccountTab from './OjekAccountTab.jsx'
 import { useSinkronBensin } from '../lib/bensin'
 import LayarMingguSelesai from '../components/LayarMingguSelesai.jsx'
+import TombolSiku from '../components/TombolSiku.jsx'
 import { adaJadwalAktif } from '../lib/useJadwalMingguan'
 
 const KEY_TERAKHIR_DILIHAT = 'go-yan-riwayat-terakhir-dilihat-ojek'
@@ -77,6 +78,12 @@ export default function OjekView({
       else localStorage.removeItem('goyan:misi-selesai')
     } catch { /* penyimpanan diblokir: hanya berlaku selama app terbuka */ }
   }, [misiSelesai])
+  // sedang menyusun jadwal baru sesudah minggunya diakhiri (layar "minggu ini selesai" disingkirkan dulu)
+  const [jadwalBaru, setJadwalBaru] = useState(false)
+  const mingguDiakhiri = Boolean(jadwalMingguan?.diakhiri)
+  useEffect(() => {
+    if (!mingguDiakhiri) setJadwalBaru(false)
+  }, [mingguDiakhiri])
   const [hanyaBelum, setHanyaBelum] = useState(false) // filter History: hanya trip yang belum lunas
   // Glitch berkala di layar konsol: sekali tiap 9-16 detik (acak), sekitar setengah detik
   const [glitchBerkala, setGlitchBerkala] = useState(false)
@@ -256,6 +263,7 @@ export default function OjekView({
 
   function handleTabChange(tab) {
     setTabAktif(tab)
+    setJadwalBaru(false) // pindah tab sebelum disimpan: jadwal baru batal, layar selesai tampil lagi
     if (tab === 'home') {
       tabAktifRef.current = 'home'
       lampuAtauAlarm()
@@ -311,6 +319,8 @@ export default function OjekView({
             onAkhiriMinggu={onAkhiriMinggu}
             slotKonsol={slotKonsol}
             konsolSendiri={konsolSendiri}
+            buatBaru={jadwalBaru}
+            onBatalBaru={() => setJadwalBaru(false)}
             tvNyala={tvNyala}
           />
         )}
@@ -325,9 +335,11 @@ export default function OjekView({
         )}
         {tabAktif === 'akun' && <OjekAccountTab />}
       </div>
-      {/* minggu diakhiri: layar kaca menutup halaman jadwal; dibuka lagi lewat tombol di konsol */}
-      {tabAktif === 'jadwal' && jadwalMingguan?.diakhiri && adaJadwalAktif(jadwalMingguan) && (
-        <LayarMingguSelesai kunci={jadwalMingguan.diakhiri} gaya={s.layarSelesai} />
+      {/* minggu diakhiri: layar kaca menutup halaman jadwal. Jadwal baru lewat tombol di layarnya; buka lagi lewat konsol */}
+      {tabAktif === 'jadwal' && mingguDiakhiri && !jadwalBaru && adaJadwalAktif(jadwalMingguan) && (
+        <LayarMingguSelesai kunci={jadwalMingguan.diakhiri} gaya={s.layarSelesai}>
+          <TombolSiku ikon="pensil" onClick={() => setJadwalBaru(true)}>{t.jadwalBaru}</TombolSiku>
+        </LayarMingguSelesai>
       )}
       </div>
 

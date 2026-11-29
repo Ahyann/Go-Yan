@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -7,7 +7,7 @@ import KonsolJadwal from '../components/KonsolJadwal.jsx'
 import TombolSiku from '../components/TombolSiku.jsx'
 import { adaJadwalAktif } from '../lib/useJadwalMingguan'
 
-export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJadwal, onAkhiriMinggu, slotKonsol, konsolSendiri = true, tvNyala = false }) {
+export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJadwal, onAkhiriMinggu, slotKonsol, konsolSendiri = true, tvNyala = false, buatBaru = false, onBatalBaru }) {
   const { t } = useLanguage()
   const { isDemo } = useAuth()
   const [modeAtur, setModeAtur] = useState(false)
@@ -15,14 +15,31 @@ export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJ
   const [sedangIsi, setSedangIsi] = useState(false)
   const jadwalRef = useRef(null)
   // Jadwal sudah terisi kalau ada satu slot yang aktif; kosong lagi setelah direset tiap Senin
-  const jadwalAda = adaJadwalAktif(jadwalMingguan)
+  // jadwal baru (sesudah minggunya diakhiri): formulir kosong, konsol kembali ke "geser untuk isi jadwal"
+  const jadwalAda = !buatBaru && adaJadwalAktif(jadwalMingguan)
+  useEffect(() => {
+    if (!buatBaru) return
+    jadwalRef.current?.reset()
+    setModeAtur(true)
+  }, [buatBaru])
+
+  function tekanUbah() {
+    // selesai ditekan tanpa menyimpan jadwal baru: batal, layar "minggu ini selesai" tampil lagi
+    if (buatBaru) {
+      jadwalRef.current?.pasangDraft(jadwalMingguan)
+      setModeAtur(false)
+      onBatalBaru?.()
+      return
+    }
+    setModeAtur((v) => !v)
+  }
 
   return (
     <main style={s.wrap}>
       <header style={s.header}>
         <div style={s.barisAtas}>
           <div style={s.eyebrow}>{t.jadwalEyebrow}</div>
-          <TombolSiku ikon={modeAtur ? 'centang' : 'pensil'} aktif={modeAtur} onClick={() => setModeAtur((v) => !v)}>
+          <TombolSiku ikon={modeAtur ? 'centang' : 'pensil'} aktif={modeAtur} onClick={tekanUbah}>
             {modeAtur ? t.selesaiAturJadwal : t.aturJadwalSendiri}
           </TombolSiku>
         </div>
@@ -43,7 +60,7 @@ export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJ
 
       <p style={s.catatan}>{isDemo ? t.jadwalCatatanOjekDemo : t.jadwalCatatanOjek}</p>
 
-      {slotKonsol && konsolSendiri && createPortal(<div className={tvNyala ? 'tv-nyala' : undefined}><KonsolJadwal jadwalRef={jadwalRef} onHariBaru={setHariBaru} onMasukAtur={() => setModeAtur(true)} onSelesaiIsi={() => setModeAtur(false)} onSedangIsi={setSedangIsi} jadwalAda={jadwalAda} onSimpan={simpanJadwal} diakhiri={Boolean(jadwalMingguan?.diakhiri)} onAkhiri={(nilai) => { setModeAtur(false); Promise.resolve(onAkhiriMinggu?.(nilai)).catch((e) => console.error('Gagal mengubah status minggu:', e)) }} /></div>, slotKonsol)}
+      {slotKonsol && konsolSendiri && createPortal(<div className={tvNyala ? 'tv-nyala' : undefined}><KonsolJadwal jadwalRef={jadwalRef} onHariBaru={setHariBaru} onMasukAtur={() => setModeAtur(true)} onSelesaiIsi={() => setModeAtur(false)} onSedangIsi={setSedangIsi} jadwalAda={jadwalAda} onSimpan={simpanJadwal} diakhiri={!buatBaru && Boolean(jadwalMingguan?.diakhiri)} onAkhiri={(nilai) => { setModeAtur(false); Promise.resolve(onAkhiriMinggu?.(nilai)).catch((e) => console.error('Gagal mengubah status minggu:', e)) }} /></div>, slotKonsol)}
     </main>
   )
 }

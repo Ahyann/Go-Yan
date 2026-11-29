@@ -43,7 +43,7 @@ export default function JadwalTab({ jadwalMingguan, simpanJadwal }) {
           tombol untuk mengisi jadwal baru ada di layarnya. Dipasang di #root supaya posisinya mengikuti layar app. */}
       {jadwalMingguan?.diakhiri && jadwalAda && !mengisi && createPortal(
         <LayarMingguSelesai kunci={jadwalMingguan.diakhiri} gaya={s.layarSelesai}>
-          <TombolSiku ikon="pensil" onClick={() => setModeIsi(true)}>{t.jadwalBaru}</TombolSiku>
+          <TombolSiku ikon="pensil" onClick={() => { jadwalRef.current?.reset(); setModeIsi(true) }}>{t.jadwalBaru}</TombolSiku>
         </LayarMingguSelesai>,
         document.getElementById('root'),
       )}
