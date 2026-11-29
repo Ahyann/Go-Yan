@@ -60,7 +60,7 @@ export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJ
 
       <p style={s.catatan}>{isDemo ? t.jadwalCatatanOjekDemo : t.jadwalCatatanOjek}</p>
 
-      {slotKonsol && konsolSendiri && createPortal(<div className={tvNyala ? 'tv-nyala' : undefined}><KonsolJadwal jadwalRef={jadwalRef} onHariBaru={setHariBaru} onMasukAtur={() => setModeAtur(true)} onSelesaiIsi={() => setModeAtur(false)} onSedangIsi={setSedangIsi} jadwalAda={jadwalAda} onSimpan={simpanJadwal} diakhiri={!buatBaru && Boolean(jadwalMingguan?.diakhiri)} onAkhiri={(nilai) => { setModeAtur(false); Promise.resolve(onAkhiriMinggu?.(nilai)).catch((e) => console.error('Gagal mengubah status minggu:', e)) }} /></div>, slotKonsol)}
+      {slotKonsol && konsolSendiri && createPortal(<div className={tvNyala ? 'tv-nyala' : undefined}><KonsolJadwal jadwalRef={jadwalRef} onHariBaru={setHariBaru} onMasukAtur={() => setModeAtur(true)} onSelesaiIsi={() => setModeAtur(false)} onSedangIsi={setSedangIsi} jadwalAda={jadwalAda} onSimpan={simpanJadwal} diakhiri={!buatBaru && Boolean(jadwalMingguan?.diakhiri)} mingguDepan={Boolean(jadwalMingguan?.mingguDepan)} onAkhiri={(nilai) => { setModeAtur(false); Promise.resolve(onAkhiriMinggu?.(nilai)).catch((e) => console.error('Gagal mengubah status minggu:', e)) }} /></div>, slotKonsol)}
     </main>
   )
 }

@@ -13,7 +13,7 @@ export default function JadwalTab({ jadwalMingguan, simpanJadwal }) {
   const [modeIsi, setModeIsi] = useState(null)
   const jadwalAda = adaJadwalAktif(jadwalMingguan)
   useEffect(() => {
-    if (modeIsi === null && jadwalMingguan) setModeIsi(!jadwalAda)
+    if (jadwalMingguan && (modeIsi === null || (modeIsi === false && !jadwalAda))) setModeIsi(!jadwalAda)
   }, [jadwalMingguan, jadwalAda, modeIsi])
   const mengisi = modeIsi !== false
 

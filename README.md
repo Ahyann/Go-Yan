@@ -21,7 +21,7 @@ Ini bukan clone Gojek. Saya dan sepupu saya beneran pakai app ini tiap minggu bu
 - **Permintaan perjalanan real-time**: Penumpang kirim "GO" (jemput/antar + lokasi + jam), Ojek terima/tolak, status ke-sync otomatis di kedua sisi tanpa refresh (Firestore listener)
 - **GPS live 2 arah**: Ojek bisa share lokasi ke Penumpang saat otw, dan sebaliknya Penumpang bisa share lokasi ke Ojek, ditampilin di peta interaktif (Leaflet + MapTiler)
 - **Push notification**: notifikasi tetap masuk walau app ketutup (Firebase Cloud Messaging), plus popup in-app kalau lagi buka app di tab lain
-- **Jadwal mingguan**: Penumpang atur jadwal antar-jemput per hari, Ojek bisa lihat, tandai selesai per hari, dan mengakhiri minggunya
+- **Jadwal mingguan**: Penumpang atur jadwal antar-jemput per hari, otomatis reset tiap Senin 00:00 (jadwal minggu depan yang dibuat sesudah minggu diakhiri tidak ikut direset), Ojek bisa lihat, tandai selesai per hari, dan mengakhiri minggunya
 - **Riwayat & tagihan**: tiap perjalanan tercatat dengan status lunas atau belum, bisa difilter per bulan. Ojek geser kartu ke kiri buat edit atau hapus
 - **Status di peta**: badge status (siap jalan, ditolak, diterima) muncul dengan animasi ketik, dan icon profil bisa diganti
 - **Chat di peta**: pesan muncul sebagai bubble pixel-art di atas karakter masing-masing, bisa teks atau **foto** (diambil langsung dari kamera di dalam app, dikompres di HP, tampil 4:3 di dalam bingkai bubble)

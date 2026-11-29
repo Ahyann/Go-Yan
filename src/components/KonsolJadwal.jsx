@@ -46,13 +46,13 @@ const PERCIK = [[-26, -22, 0], [0, -30, 0.03], [26, -22, 0.06], [32, 2, 0.02], [
 const TEKS = {
   id: {
     judulJadwal: 'JADWAL MINGGUAN', belumDiisi: 'BELUM DIISI', geser: 'GESER UNTUK ISI JADWAL', mengisi: 'MENGISI JADWAL…',
-    terisi: 'JADWAL TERISI', tersimpan: 'TERSIMPAN', undo: 'UNDO', reset: 'RESET',
-    akhiri: 'TAHAN UNTUK AKHIRI MINGGU INI', diakhiri: 'MINGGU INI SELESAI', diakhiriSub: 'JADWAL TETAP TERSIMPAN', buka: 'BUKA LAGI',
+    terisi: 'JADWAL TERISI', terisiDepan: 'JADWAL MINGGU DEPAN', tersimpan: 'TERSIMPAN · RESET TIAP SENIN', undo: 'UNDO', reset: 'RESET',
+    akhiri: 'TAHAN UNTUK AKHIRI MINGGU INI', diakhiri: 'MINGGU INI SELESAI', diakhiriSub: 'RESET SENIN 00:00', buka: 'BUKA LAGI',
   },
   en: {
     judulJadwal: 'WEEKLY SCHEDULE', belumDiisi: 'NOT SET', geser: 'SWIPE TO FILL SCHEDULE', mengisi: 'FILLING SCHEDULE…',
-    terisi: 'SCHEDULE FILLED', tersimpan: 'SAVED', undo: 'UNDO', reset: 'RESET',
-    akhiri: 'HOLD TO END THIS WEEK', diakhiri: 'THIS WEEK IS OVER', diakhiriSub: 'SCHEDULE IS KEPT', buka: 'REOPEN',
+    terisi: 'SCHEDULE FILLED', terisiDepan: 'NEXT WEEK SCHEDULE', tersimpan: 'SAVED · RESETS EVERY MONDAY', undo: 'UNDO', reset: 'RESET',
+    akhiri: 'HOLD TO END THIS WEEK', diakhiri: 'THIS WEEK IS OVER', diakhiriSub: 'RESETS MONDAY 00:00', buka: 'REOPEN',
   },
 }
 
@@ -96,7 +96,7 @@ function TombolTahan({ label, onPenuh }) {
 // Isi konsol bawah saat tab Schedule ojek terbuka. Jadwal kosong: slide untuk mengisi jadwal biasa. Hari terisi berurutan
 // (baris menyala, tik naik nada) dan jadwal langsung tersimpan; sesudahnya konsol menampilkan JADWAL TERISI selama
 // jadwalnya masih ada, jadi tidak perlu menggeser lagi.
-export default function KonsolJadwal({ jadwalRef, onHariBaru, onMasukAtur, onSelesaiIsi, onSedangIsi, jadwalAda, onSimpan, diakhiri = false, onAkhiri }) {
+export default function KonsolJadwal({ jadwalRef, onHariBaru, onMasukAtur, onSelesaiIsi, onSedangIsi, jadwalAda, onSimpan, diakhiri = false, mingguDepan = false, onAkhiri }) {
   const { lang } = useLanguage()
   const { isDemo } = useAuth()
   // akun demo punya catatan undo sendiri supaya tidak tercampur dengan akun asli di perangkat yang sama
@@ -196,7 +196,7 @@ export default function KonsolJadwal({ jadwalRef, onHariBaru, onMasukAtur, onSel
     return (
       <div style={s.kolom}>
         <div style={{ ...s.baris, justifyContent: 'space-between', gap: 8, height: 20 }}>
-          <span style={{ ...s.judul, color: '#4ADE80', fontSize: 10 }}>✓ {x.terisi}</span>
+          <span style={{ ...s.judul, color: '#4ADE80', fontSize: 10 }}>✓ {mingguDepan ? x.terisiDepan : x.terisi}</span>
           <button type="button" data-tanpa-suara className="tekan" style={{ ...s.undo, padding: '3px 8px' }} onClick={batalkanIsi}>{undo ? x.undo : x.reset}</button>
         </div>
         <TombolTahan label={x.akhiri} onPenuh={() => ubahMinggu(true)} />

@@ -2,6 +2,7 @@ import { addDoc, collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from '
 import { ref, remove } from 'firebase/database'
 import { db, rtdb } from './firebase'
 import { AKSI, STATUS_BAYAR, TARIF_PER_RIDE } from './constants'
+import { kodeMinggu } from './useJadwalMingguan'
 
 const NAMA_DOKUMEN_STATE = ['permintaanAktif', 'jadwalMingguan', 'profilIkon', 'profilWarna']
 
@@ -90,7 +91,7 @@ export function buatJadwalDemo(sekarang = new Date()) {
 // biar demo Ojek & Penumpang di 2 window bisa saling connect.
 export async function seedDataDemo() {
   // jadwal dibuat ulang tiap sesi demo supaya selalu ada trip dalam 24 jam ke depan (untuk prakiraan cuaca)
-  setDoc(doc(db, 'state', 'jadwalMingguan_demo'), buatJadwalDemo()).catch(() => {})
+  setDoc(doc(db, 'state', 'jadwalMingguan_demo'), { ...buatJadwalDemo(), kodeMinggu: kodeMinggu() }).catch(() => {})
 
   const riwayatSnap = await getDocs(collection(db, 'riwayat_demo')).catch(() => null)
   const ada = riwayatSnap ? riwayatSnap.size : 0
