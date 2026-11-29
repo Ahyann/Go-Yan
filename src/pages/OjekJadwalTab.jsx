@@ -4,7 +4,7 @@ import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import JadwalMingguan from '../components/JadwalMingguan.jsx'
 import KonsolJadwal from '../components/KonsolJadwal.jsx'
-import TombolSiku from '../components/TombolSiku.jsx'
+import { TombolIkon } from '../components/TombolJadwal.jsx'
 import { adaJadwalAktif } from '../lib/useJadwalMingguan'
 
 export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJadwal, onAkhiriMinggu, slotKonsol, konsolSendiri = true, tvNyala = false, buatBaru = false, onBatalBaru }) {
@@ -39,9 +39,7 @@ export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJ
       <header style={s.header}>
         <div style={s.barisAtas}>
           <div style={s.eyebrow}>{t.jadwalEyebrow}</div>
-          <TombolSiku ikon={modeAtur ? 'centang' : 'pensil'} aktif={modeAtur} onClick={tekanUbah}>
-            {modeAtur ? t.selesaiAturJadwal : t.aturJadwalSendiri}
-          </TombolSiku>
+          <TombolIkon ikon={modeAtur ? 'centang' : 'pensil'} aktif={modeAtur} label={modeAtur ? t.selesaiAturJadwal : t.aturJadwalSendiri} onClick={tekanUbah} />
         </div>
         {/* judul memakai lebar penuh supaya tidak terpotong jadi tiga baris di layar HP */}
         <h1 style={s.title}>{isDemo ? t.jadwalTitleOjekDemo : t.jadwalTitleOjek}</h1>

@@ -18,7 +18,7 @@ import KonsolRiwayat from '../components/KonsolRiwayat.jsx'
 import OjekAccountTab from './OjekAccountTab.jsx'
 import { useSinkronBensin } from '../lib/bensin'
 import LayarMingguSelesai from '../components/LayarMingguSelesai.jsx'
-import TombolSiku from '../components/TombolSiku.jsx'
+import { TombolTambah } from '../components/TombolJadwal.jsx'
 import { adaJadwalAktif } from '../lib/useJadwalMingguan'
 
 const KEY_TERAKHIR_DILIHAT = 'go-yan-riwayat-terakhir-dilihat-ojek'
@@ -337,8 +337,8 @@ export default function OjekView({
       </div>
       {/* minggu diakhiri: layar kaca menutup halaman jadwal. Jadwal baru lewat tombol di layarnya; buka lagi lewat konsol */}
       {tabAktif === 'jadwal' && mingguDiakhiri && !jadwalBaru && adaJadwalAktif(jadwalMingguan) && (
-        <LayarMingguSelesai kunci={jadwalMingguan.diakhiri} gaya={s.layarSelesai}>
-          <TombolSiku ikon="pensil" onClick={() => setJadwalBaru(true)}>{t.jadwalBaru}</TombolSiku>
+        <LayarMingguSelesai jadwal={jadwalMingguan} gaya={s.layarSelesai}>
+          <TombolTambah onClick={() => setJadwalBaru(true)}>{t.jadwalBaru}</TombolTambah>
         </LayarMingguSelesai>
       )}
       </div>

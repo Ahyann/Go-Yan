@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import JadwalMingguan from '../components/JadwalMingguan.jsx'
-import TombolSiku from '../components/TombolSiku.jsx'
+import { TombolIkon, TombolTambah } from '../components/TombolJadwal.jsx'
 import LayarMingguSelesai from '../components/LayarMingguSelesai.jsx'
 import { adaJadwalAktif } from '../lib/useJadwalMingguan'
 
@@ -22,9 +22,7 @@ export default function JadwalTab({ jadwalMingguan, simpanJadwal }) {
       <header style={s.header}>
         <div style={s.barisAtas}>
           <div style={s.eyebrow}>{t.jadwalEyebrow}</div>
-          <TombolSiku ikon={mengisi ? 'ulang' : 'pensil'} onClick={() => (mengisi ? jadwalRef.current?.reset() : setModeIsi(true))}>
-            {mengisi ? t.resetJadwal : t.aturJadwalSendiri}
-          </TombolSiku>
+          <TombolIkon ikon={mengisi ? 'ulang' : 'pensil'} label={mengisi ? t.resetJadwal : t.aturJadwalSendiri} onClick={() => (mengisi ? jadwalRef.current?.reset() : setModeIsi(true))} />
         </div>
         {/* judul memakai lebar penuh, sama seperti halaman jadwal ojek */}
         <h1 style={s.title}>{t.jadwalTitlePenumpang}</h1>
@@ -42,8 +40,8 @@ export default function JadwalTab({ jadwalMingguan, simpanJadwal }) {
       {/* minggu diakhiri: layar kaca menutup halaman (dock tetap bisa dipakai). Penumpang tidak punya konsol, jadi
           tombol untuk mengisi jadwal baru ada di layarnya. Dipasang di #root supaya posisinya mengikuti layar app. */}
       {jadwalMingguan?.diakhiri && jadwalAda && !mengisi && createPortal(
-        <LayarMingguSelesai kunci={jadwalMingguan.diakhiri} gaya={s.layarSelesai}>
-          <TombolSiku ikon="pensil" onClick={() => { jadwalRef.current?.reset(); setModeIsi(true) }}>{t.jadwalBaru}</TombolSiku>
+        <LayarMingguSelesai jadwal={jadwalMingguan} gaya={s.layarSelesai}>
+          <TombolTambah onClick={() => { jadwalRef.current?.reset(); setModeIsi(true) }}>{t.jadwalBaru}</TombolTambah>
         </LayarMingguSelesai>,
         document.getElementById('root'),
       )}
