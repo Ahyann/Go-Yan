@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import JadwalMingguan from '../components/JadwalMingguan.jsx'
 import KonsolJadwal from '../components/KonsolJadwal.jsx'
 import TombolSiku from '../components/TombolSiku.jsx'
+import { adaJadwalAktif } from '../lib/useJadwalMingguan'
 
 export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJadwal, onAkhiriMinggu, slotKonsol, konsolSendiri = true, tvNyala = false }) {
   const { t } = useLanguage()
@@ -14,7 +15,7 @@ export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJ
   const [sedangIsi, setSedangIsi] = useState(false)
   const jadwalRef = useRef(null)
   // Jadwal sudah terisi kalau ada satu slot yang aktif; kosong lagi setelah direset tiap Senin
-  const jadwalAda = Object.values(jadwalMingguan || {}).some((h) => h?.antar?.aktif || h?.jemput?.aktif)
+  const jadwalAda = adaJadwalAktif(jadwalMingguan)
 
   return (
     <main style={s.wrap}>

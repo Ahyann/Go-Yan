@@ -940,7 +940,13 @@ button:disabled[aria-label="◀"], button:disabled[aria-label="▶"] { opacity: 
 .tombol-siku.aktif { color: #4ADE80; background: rgba(74, 222, 128, 0.14); }
 @media (prefers-reduced-motion: reduce) { .tombol-siku { transition: none; } }
 
-/* Cap "minggu ini selesai" di jadwal: jatuh sedikit membesar lalu menempel */
-@keyframes cap-jatuh { from { opacity: 0; transform: rotate(-3deg) scale(1.5); } to { opacity: 1; transform: rotate(-3deg) scale(1); } }
-.cap-jatuh { animation: cap-jatuh 0.28s cubic-bezier(0.23, 1, 0.32, 1) both; }
-@media (prefers-reduced-motion: reduce) { .cap-jatuh { animation: none; } }
+/* Layar kaca "minggu ini selesai": kaca memudar masuk, kotak centang muncul dan tanda centangnya tergambar, lalu tulisan naik */
+.layar-selesai { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; box-sizing: border-box; text-align: center; background: linear-gradient(155deg, rgba(150, 215, 255, 0.22), rgba(1, 28, 45, 0.76) 38%, rgba(1, 28, 45, 0.82)); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); box-shadow: inset 0 0 0 1px rgba(190, 235, 255, 0.35), inset 0 0 40px rgba(94, 208, 255, 0.18); animation: selesai-kaca 0.4s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.layar-selesai-centang { animation: selesai-kotak 0.3s cubic-bezier(0.23, 1, 0.32, 1) 0.2s both; }
+.layar-selesai-centang path { stroke-dasharray: 1; animation: selesai-gambar 0.42s cubic-bezier(0.23, 1, 0.32, 1) 0.42s both; }
+.layar-selesai-teks { font-family: var(--font-judul); font-size: 42px; line-height: 1.05; letter-spacing: 3px; color: #FFFFFF; text-shadow: 0 0 18px rgba(94, 208, 255, 0.7), 3px 3px 0 #04192A; animation: selesai-naik 0.35s cubic-bezier(0.23, 1, 0.32, 1) 0.65s both; }
+.layar-selesai .tombol-siku { animation: selesai-naik 0.35s cubic-bezier(0.23, 1, 0.32, 1) 0.9s both; }
+@keyframes selesai-kaca { from { opacity: 0; } to { opacity: 1; } }
+@keyframes selesai-kotak { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+@keyframes selesai-gambar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes selesai-naik { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }

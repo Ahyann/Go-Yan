@@ -17,6 +17,8 @@ import OjekRiwayatTab from './OjekRiwayatTab.jsx'
 import KonsolRiwayat from '../components/KonsolRiwayat.jsx'
 import OjekAccountTab from './OjekAccountTab.jsx'
 import { useSinkronBensin } from '../lib/bensin'
+import LayarMingguSelesai from '../components/LayarMingguSelesai.jsx'
+import { adaJadwalAktif } from '../lib/useJadwalMingguan'
 
 const KEY_TERAKHIR_DILIHAT = 'go-yan-riwayat-terakhir-dilihat-ojek'
 
@@ -278,6 +280,7 @@ export default function OjekView({
       <PapanGoYan />
       <span aria-hidden="true" className="kedip-piksel" style={{ ...s.lampu, left: 7, background: '#3DDC84', boxShadow: '0 0 6px #3DDC84, 0 0 0 1px #04192A' }} />
       <span aria-hidden="true" style={{ ...s.lampu, right: 7, background: '#FF4C4C', boxShadow: '0 0 0 1px #04192A' }} />
+      <div style={s.bungkusLayar}>
       <div style={tabAktif === 'home' ? s.stageHome : s.stageLayar}>
         {tabAktif === 'home' && (
           <OjekHomeTab
@@ -321,6 +324,11 @@ export default function OjekView({
           />
         )}
         {tabAktif === 'akun' && <OjekAccountTab />}
+      </div>
+      {/* minggu diakhiri: layar kaca menutup halaman jadwal; dibuka lagi lewat tombol di konsol */}
+      {tabAktif === 'jadwal' && jadwalMingguan?.diakhiri && adaJadwalAktif(jadwalMingguan) && (
+        <LayarMingguSelesai kunci={jadwalMingguan.diakhiri} gaya={s.layarSelesai} />
+      )}
       </div>
 
       {toastPermintaan && (
@@ -455,6 +463,10 @@ const s = {
   siku_br: { bottom: 3, right: 3, borderBottomWidth: 2, borderRightWidth: 2 },
   titikBaru: { position: 'absolute', top: 4, right: '22%', width: 7, height: 7, background: '#FF4C4C', boxShadow: '0 0 0 2px #04192A' },
   lampu: { position: 'absolute', top: 'calc(var(--safe-top) + 6px)', width: 8, height: 8, pointerEvents: 'none' },
+  // pembungkus layar tengah, acuan posisi layar "minggu ini selesai"
+  bungkusLayar: { position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },
+  // menutup sisi dalam bingkai stageLayar (jarak atas 16 + tebal bingkai 9, samping 6)
+  layarSelesai: { position: 'absolute', top: 25, left: 6, right: 6, bottom: 9 },
   stageHome: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' },
   // Tab selain Home tampil seperti layar yang menjorok ke dalam bingkai. --safe-top dinolkan karena
   // jarak dari notch sudah diberi oleh bingkai.

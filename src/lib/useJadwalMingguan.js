@@ -14,6 +14,10 @@ const KOSONG = {
   minggu: { antar: { aktif: false, jam: '' }, jemput: { aktif: false, jam: '' }, selesai: false },
 }
 
+export function adaJadwalAktif(jadwal) {
+  return Object.values(jadwal || {}).some((h) => h?.antar?.aktif || h?.jemput?.aktif)
+}
+
 export function useJadwalMingguan() {
   const { user, isDemo } = useAuth()
   const [jadwal, setJadwal] = useState(undefined)
@@ -42,7 +46,7 @@ export function useJadwalMingguan() {
 
   // Minggu ini ditandai selesai (atau dibuka lagi). Jadwalnya tetap tersimpan.
   async function akhiriMinggu(nilai) {
-    await setDoc(REF, { diakhiri: nilai }, { merge: true })
+    await setDoc(REF, { diakhiri: nilai ? Date.now() : false }, { merge: true })
   }
 
   async function tandaiSelesai(hari, nilaiBaru) {

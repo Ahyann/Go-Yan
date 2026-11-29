@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import JadwalMingguan from '../components/JadwalMingguan.jsx'
 import TombolSiku from '../components/TombolSiku.jsx'
+import LayarMingguSelesai from '../components/LayarMingguSelesai.jsx'
+import { adaJadwalAktif } from '../lib/useJadwalMingguan'
 
 export default function JadwalTab({ jadwalMingguan, simpanJadwal }) {
   const { t } = useLanguage()
   const jadwalRef = useRef(null)
   // Jadwal yang sudah terisi tampil sebagai kartu; mengisi/mengubah memakai daftar ringkas satu layar
   const [modeIsi, setModeIsi] = useState(null)
-  const jadwalAda = Object.values(jadwalMingguan || {}).some((h) => h?.antar?.aktif || h?.jemput?.aktif)
+  const jadwalAda = adaJadwalAktif(jadwalMingguan)
   useEffect(() => {
     if (modeIsi === null && jadwalMingguan) setModeIsi(!jadwalAda)
   }, [jadwalMingguan, jadwalAda, modeIsi])
@@ -35,6 +38,15 @@ export default function JadwalTab({ jadwalMingguan, simpanJadwal }) {
       />
 
       <p style={s.catatan}>{t.jadwalCatatanPenumpang}</p>
+
+      {/* minggu diakhiri: layar kaca menutup halaman (dock tetap bisa dipakai). Penumpang tidak punya konsol, jadi
+          tombol untuk mengisi jadwal baru ada di layarnya. Dipasang di #root supaya posisinya mengikuti layar app. */}
+      {jadwalMingguan?.diakhiri && jadwalAda && !mengisi && createPortal(
+        <LayarMingguSelesai kunci={jadwalMingguan.diakhiri} gaya={s.layarSelesai}>
+          <TombolSiku ikon="pensil" onClick={() => setModeIsi(true)}>{t.jadwalBaru}</TombolSiku>
+        </LayarMingguSelesai>,
+        document.getElementById('root'),
+      )}
     </main>
   )
 }
@@ -60,5 +72,7 @@ const s = {
     lineHeight: 1.3,
     textWrap: 'balance',
   },
+  // di bawah dock (z 1200); ruang bawah disisakan supaya isinya tetap di tengah area yang terlihat
+  layarSelesai: { position: 'fixed', inset: 0, zIndex: 1100, paddingBottom: 'calc(var(--safe-bottom) + 74px)' },
   catatan: { fontSize: 12.5, color: 'var(--text-dim)', lineHeight: 1.5, textAlign: 'center' },
 }

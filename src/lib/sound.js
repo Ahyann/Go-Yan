@@ -940,6 +940,13 @@ export function playLevelNaikKonsol() {
   nadaLv(ctx, 'triangle', 131, 131, 0.9, 0.1, 0.36)
 }
 
+// Layar "minggu ini selesai": dua denting lembut menyusul centang yang tergambar
+export function playMingguSelesai() {
+  const ctx = ctxSiapEfek()
+  if (!ctx) return
+  ;[659, 988].forEach((f, i) => nadaLv(ctx, 'triangle', f, f, 0.5, 0.07, 0.4 + i * 0.12))
+}
+
 // Ketuk untuk lanjut di layar naik level: dua nada naik cepat ("ba-ding") dan desis yang turun saat layar menutup
 export function playLevelLanjut() {
   const ctx = ctxSiapEfek()

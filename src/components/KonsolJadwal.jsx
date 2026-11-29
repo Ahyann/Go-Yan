@@ -171,8 +171,8 @@ export default function KonsolJadwal({ jadwalRef, onHariBaru, onMasukAtur, onSel
 
   function ubahMinggu(nilai) {
     onAkhiri?.(nilai)
-    if (nilai) playLunasSemua()
-    else playKonsolMati()
+    // bunyi saat diakhiri datang dari layar "minggu ini selesai"
+    if (!nilai) playKonsolMati()
     getar(nilai ? 25 : 15)
   }
 

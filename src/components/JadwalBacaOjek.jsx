@@ -14,7 +14,7 @@ export function ambilHariAktif(draft) {
     .filter(({ data }) => data.antar?.aktif || data.jemput?.aktif)
 }
 
-export default function JadwalBacaOjek({ hari, onTandaiSelesai, diakhiri = false }) {
+export default function JadwalBacaOjek({ hari, onTandaiSelesai }) {
   const { t, lang } = useLanguage()
   const hariIni = (new Date().getDay() + 6) % 7 // 0 = Senin
   const bisaTandai = Boolean(onTandaiSelesai)
@@ -65,20 +65,11 @@ export default function JadwalBacaOjek({ hari, onTandaiSelesai, diakhiri = false
     )
   }
 
-  return (
-    <div style={s.wrap}>
-      {/* minggu diakhiri: cap di atas daftar, semua kartu meredup */}
-      {diakhiri && (
-        <div className="cap-jatuh" style={s.cap} role="status">{lang === 'en' ? 'THIS WEEK IS OVER' : 'MINGGU INI SELESAI'}</div>
-      )}
-      <div style={{ ...s.wrap, opacity: diakhiri ? 0.4 : 1, filter: diakhiri ? 'grayscale(0.7)' : 'none', transition: 'opacity 0.3s ease, filter 0.3s ease' }}>{hari.map(kartu)}</div>
-    </div>
-  )
+  return <div style={s.wrap}>{hari.map(kartu)}</div>
 }
 
 const s = {
   wrap: { display: 'flex', flexDirection: 'column', gap: 10 },
-  cap: { alignSelf: 'center', margin: '2px 0 4px', padding: '8px 16px 6px', border: '3px solid #FF9A3C', color: '#FF9A3C', fontFamily: 'var(--font-judul)', fontSize: 22, letterSpacing: '2px', transform: 'rotate(-3deg)' },
   kartu: { position: 'relative', background: 'var(--panel)', boxShadow: 'inset 0 0 0 1px var(--garis)', boxSizing: 'border-box', height: '100%', transition: 'box-shadow 0.25s ease' },
   kartuSelesai: { boxShadow: 'inset 0 0 0 1px var(--glow-blue)' },
   badgeSelesai: { position: 'absolute', top: 6, right: 6, width: 14, height: 14, background: 'var(--glow-blue)', color: '#08130d', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1 },
