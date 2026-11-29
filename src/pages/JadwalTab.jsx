@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import JadwalMingguan from '../components/JadwalMingguan.jsx'
+import TombolSiku from '../components/TombolSiku.jsx'
 
 export default function JadwalTab({ jadwalMingguan, simpanJadwal }) {
   const { t } = useLanguage()
@@ -16,13 +17,14 @@ export default function JadwalTab({ jadwalMingguan, simpanJadwal }) {
   return (
     <main style={s.wrap}>
       <header style={s.header}>
-        <div>
+        <div style={s.barisAtas}>
           <div style={s.eyebrow}>{t.jadwalEyebrow}</div>
-          <h1 style={s.title}>{t.jadwalTitlePenumpang}</h1>
+          <TombolSiku ikon={mengisi ? 'ulang' : 'pensil'} onClick={() => (mengisi ? jadwalRef.current?.reset() : setModeIsi(true))}>
+            {mengisi ? t.resetJadwal : t.aturJadwalSendiri}
+          </TombolSiku>
         </div>
-        <button className="tekan" style={s.resetBtn} onClick={() => (mengisi ? jadwalRef.current?.reset() : setModeIsi(true))}>
-          {mengisi ? t.resetJadwal : t.ubahJadwal}
-        </button>
+        {/* judul memakai lebar penuh, sama seperti halaman jadwal ojek */}
+        <h1 style={s.title}>{t.jadwalTitlePenumpang}</h1>
       </header>
 
       <JadwalMingguan
@@ -47,26 +49,16 @@ const s = {
     flexDirection: 'column',
     gap: 20,
   },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-  },
-  eyebrow: { fontSize: 11, letterSpacing: '0.12em', color: 'var(--text-dim)', marginBottom: 4 },
+  header: { display: 'flex', flexDirection: 'column', gap: 6 },
+  barisAtas: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  eyebrow: { fontSize: 11, letterSpacing: '0.12em', color: 'var(--text-dim)' },
   title: {
     fontFamily: 'var(--font-judul)',
     fontSize: 24,
     color: 'var(--text)',
     letterSpacing: '1px',
     lineHeight: 1.3,
-  },
-  resetBtn: {
-    fontSize: 14,
-    fontWeight: 600,
-    color: 'var(--glow-blue)',
-    padding: '0 2px',
-    minHeight: 44,
-    flexShrink: 0,
+    textWrap: 'balance',
   },
   catatan: { fontSize: 12.5, color: 'var(--text-dim)', lineHeight: 1.5, textAlign: 'center' },
 }

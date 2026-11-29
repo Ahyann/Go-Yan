@@ -19,4 +19,21 @@ function idBuild() {
 export default defineConfig({
   plugins: [react()],
   define: { __ID_BUILD__: JSON.stringify(idBuild()) },
+  // Pustaka dipisah dari kode app. Namanya baru berubah kalau pustakanya diperbarui, jadi sesudah app di-deploy ulang
+  // HP cukup mengunduh kode app yang berubah, pustakanya diambil dari simpanan.
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          // notifikasi (messaging) tetap dimuat belakangan, hanya saat dipakai
+          if (id.includes('messaging')) return undefined
+          if (/[\\/]node_modules[\\/](firebase|@firebase|idb)[\\/]/.test(id)) return 'firebase'
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'react'
+          if (/[\\/]node_modules[\\/](leaflet|react-leaflet|@react-leaflet)[\\/]/.test(id)) return 'peta'
+          return undefined
+        },
+      },
+    },
+  },
 })

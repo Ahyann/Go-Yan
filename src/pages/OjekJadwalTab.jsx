@@ -4,10 +4,7 @@ import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import JadwalMingguan from '../components/JadwalMingguan.jsx'
 import KonsolJadwal from '../components/KonsolJadwal.jsx'
-
-// ikon piksel 8 x 8
-const IKON_PENSIL = 'M5 0h2v1h1v2H7V2H6V1H5zM4 1h1v1h1v1h1v1H6v1H5v1H4v1H3v1H0V5h1V4h1V3h1V2h1z'
-const IKON_CENTANG = 'M7 1h1v2H7v1H6v1H5v1H4v1H3V6H2V5H1V4H0V3h2v1h1v1h1V4h1V3h1V2h1z'
+import TombolSiku from '../components/TombolSiku.jsx'
 
 export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJadwal, slotKonsol, konsolSendiri = true, tvNyala = false }) {
   const { t } = useLanguage()
@@ -24,13 +21,9 @@ export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJ
       <header style={s.header}>
         <div style={s.barisAtas}>
           <div style={s.eyebrow}>{t.jadwalEyebrow}</div>
-          <button type="button" className={modeAtur ? 'tombol-siku aktif' : 'tombol-siku'} onClick={() => setModeAtur((v) => !v)}>
-            <svg width="12" height="12" viewBox="0 0 8 8" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
-              <path d={modeAtur ? IKON_CENTANG : IKON_PENSIL} />
-            </svg>
+          <TombolSiku ikon={modeAtur ? 'centang' : 'pensil'} aktif={modeAtur} onClick={() => setModeAtur((v) => !v)}>
             {modeAtur ? t.selesaiAturJadwal : t.aturJadwalSendiri}
-            {['a', 'b', 'c', 'd'].map((k) => <i key={k} aria-hidden="true" />)}
-          </button>
+          </TombolSiku>
         </div>
         {/* judul memakai lebar penuh supaya tidak terpotong jadi tiga baris di layar HP */}
         <h1 style={s.title}>{isDemo ? t.jadwalTitleOjekDemo : t.jadwalTitleOjek}</h1>
