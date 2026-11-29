@@ -76,7 +76,9 @@ function jadwalTerdekat(jadwal, sekarang) {
 
 // Halaman prakiraan cuaca di layar konsol ojek: cuaca sekarang besar di kiri beserta nama tempat, jam-jam berikutnya di kanan
 // (bisa digeser). Jam yang cocok dengan jadwal jemput/antar yang sudah diisi ditandai merah, dan ringkasannya di kanan atas.
-export default function KonsolCuaca({ onKembali, lokasiAktif = false, jadwal = null }) {
+export default function KonsolCuaca({ onKembali, lokasiAktif = false, jadwal: jadwalAsli = null }) {
+  // minggu yang sudah diakhiri tidak lagi menandai perjalanan di prakiraan
+  const jadwal = jadwalAsli?.diakhiri ? null : jadwalAsli
   const { lang } = useLanguage()
   const k = TEKS[lang] || TEKS.id
   const kode = (TEKS_STATUS[lang] || TEKS_STATUS.id).kode

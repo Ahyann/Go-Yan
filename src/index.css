@@ -939,3 +939,8 @@ button:disabled[aria-label="◀"], button:disabled[aria-label="▶"] { opacity: 
 .tombol-siku i:nth-of-type(4) { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
 .tombol-siku.aktif { color: #4ADE80; background: rgba(74, 222, 128, 0.14); }
 @media (prefers-reduced-motion: reduce) { .tombol-siku { transition: none; } }
+
+/* Cap "minggu ini selesai" di jadwal: jatuh sedikit membesar lalu menempel */
+@keyframes cap-jatuh { from { opacity: 0; transform: rotate(-3deg) scale(1.5); } to { opacity: 1; transform: rotate(-3deg) scale(1); } }
+.cap-jatuh { animation: cap-jatuh 0.28s cubic-bezier(0.23, 1, 0.32, 1) both; }
+@media (prefers-reduced-motion: reduce) { .cap-jatuh { animation: none; } }

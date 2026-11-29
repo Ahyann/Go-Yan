@@ -43,7 +43,7 @@ function AppIsi() {
   const { user, role, logout } = useAuth()
   const { permintaan, kirimGo, terima, tolak, selesai, batal } = usePermintaanAktif()
   const { riwayat, siap: riwayatSiap, tambahRiwayat, tandaiLunas, hapusRiwayat, editRiwayat } = useRiwayat()
-  const { jadwal: jadwalMingguan, simpanJadwal, tandaiSelesai: tandaiSelesaiJadwal } = useJadwalMingguan()
+  const { jadwal: jadwalMingguan, simpanJadwal, tandaiSelesai: tandaiSelesaiJadwal, akhiriMinggu } = useJadwalMingguan()
   const { data: notifSelesaiData, tandaiSelesai, hapusNotifSelesai } = usePesananSelesai()
   usePresence(role)
 
@@ -120,6 +120,7 @@ function AppIsi() {
           jadwalMingguan={jadwalMingguan}
           onTandaiSelesaiJadwal={tandaiSelesaiJadwal}
           simpanJadwal={simpanJadwal}
+          onAkhiriMinggu={akhiriMinggu}
           onTerima={terima}
           onTolak={tolak}
           onSelesai={selesaikanRide}

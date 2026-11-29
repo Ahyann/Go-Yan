@@ -43,6 +43,7 @@ export default function OjekView({
   jadwalMingguan,
   onTandaiSelesaiJadwal,
   simpanJadwal,
+  onAkhiriMinggu,
   onTerima,
   onTolak,
   onSelesai,
@@ -304,6 +305,7 @@ export default function OjekView({
             jadwalMingguan={jadwalMingguan}
             onTandaiSelesai={onTandaiSelesaiJadwal}
             simpanJadwal={simpanJadwal}
+            onAkhiriMinggu={onAkhiriMinggu}
             slotKonsol={slotKonsol}
             konsolSendiri={konsolSendiri}
             tvNyala={tvNyala}

@@ -77,12 +77,19 @@ export function useJadwalMingguan() {
   }, [user, REF])
 
   async function simpanJadwal(dataBaru) {
-    await setDoc(REF, { ...dataBaru, kodeMinggu: kodeMingguIni() })
+    // jadwal yang disimpan ulang dianggap baru: tanda "minggu ini selesai" tidak ikut terbawa
+    const { diakhiri, ...isi } = dataBaru
+    await setDoc(REF, { ...isi, kodeMinggu: kodeMingguIni() })
+  }
+
+  // Minggu ini ditandai selesai (atau dibuka lagi). Jadwalnya tetap tersimpan; hilang sendiri saat reset Senin.
+  async function akhiriMinggu(nilai) {
+    await setDoc(REF, { diakhiri: nilai }, { merge: true })
   }
 
   async function tandaiSelesai(hari, nilaiBaru) {
     await setDoc(REF, { [hari]: { selesai: nilaiBaru } }, { merge: true })
   }
 
-  return { jadwal, simpanJadwal, tandaiSelesai }
+  return { jadwal, simpanJadwal, tandaiSelesai, akhiriMinggu }
 }

@@ -47,17 +47,56 @@ const TEKS = {
   id: {
     judulJadwal: 'JADWAL MINGGUAN', belumDiisi: 'BELUM DIISI', geser: 'GESER UNTUK ISI JADWAL', mengisi: 'MENGISI JADWAL…',
     terisi: 'JADWAL TERISI', tersimpan: 'TERSIMPAN · RESET TIAP SENIN', undo: 'UNDO', reset: 'RESET',
+    akhiri: 'TAHAN UNTUK AKHIRI MINGGU INI', diakhiri: 'MINGGU INI SELESAI', diakhiriSub: 'RESET TIAP SENIN', buka: 'BUKA LAGI',
   },
   en: {
     judulJadwal: 'WEEKLY SCHEDULE', belumDiisi: 'NOT SET', geser: 'SWIPE TO FILL SCHEDULE', mengisi: 'FILLING SCHEDULE…',
     terisi: 'SCHEDULE FILLED', tersimpan: 'SAVED · RESETS EVERY MONDAY', undo: 'UNDO', reset: 'RESET',
+    akhiri: 'HOLD TO END THIS WEEK', diakhiri: 'THIS WEEK IS OVER', diakhiriSub: 'RESETS EVERY MONDAY', buka: 'REOPEN',
   },
+}
+
+const LAMA_TAHAN = 700 // ms tombol akhiri minggu harus ditahan sampai penuh
+
+// Tombol yang baru bekerja kalau ditahan sampai isinya penuh, supaya jadwal tidak berakhir gara-gara tersenggol
+function TombolTahan({ label, onPenuh }) {
+  const [menahan, setMenahan] = useState(false)
+  const timer = useRef(null)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const mulai = () => {
+    clearTimeout(timer.current)
+    setMenahan(true)
+    getar(8)
+    timer.current = setTimeout(() => { setMenahan(false); onPenuh() }, LAMA_TAHAN)
+  }
+  const lepas = () => {
+    clearTimeout(timer.current)
+    setMenahan(false)
+  }
+  return (
+    <button
+      type="button"
+      data-tanpa-suara
+      style={s.tahan}
+      onPointerDown={mulai}
+      onPointerUp={lepas}
+      onPointerLeave={lepas}
+      onPointerCancel={lepas}
+      onKeyDown={(e) => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); mulai() } }}
+      onKeyUp={lepas}
+      onBlur={lepas}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <span aria-hidden="true" style={{ ...s.tahanIsi, transform: menahan ? 'scaleX(1)' : 'scaleX(0)', transition: menahan ? `transform ${LAMA_TAHAN}ms linear` : 'transform 0.2s ease-out' }} />
+      <span style={{ position: 'relative' }}>{label}</span>
+    </button>
+  )
 }
 
 // Isi konsol bawah saat tab Schedule ojek terbuka. Jadwal kosong: slide untuk mengisi jadwal biasa. Hari terisi berurutan
 // (baris menyala, tik naik nada) dan jadwal langsung tersimpan; sesudahnya konsol menampilkan JADWAL TERISI sampai jadwal
 // direset tiap Senin, jadi tidak perlu menggeser lagi.
-export default function KonsolJadwal({ jadwalRef, onHariBaru, onMasukAtur, onSelesaiIsi, onSedangIsi, jadwalAda, onSimpan }) {
+export default function KonsolJadwal({ jadwalRef, onHariBaru, onMasukAtur, onSelesaiIsi, onSedangIsi, jadwalAda, onSimpan, diakhiri = false, onAkhiri }) {
   const { lang } = useLanguage()
   const { isDemo } = useAuth()
   // akun demo punya catatan undo sendiri supaya tidak tercampur dengan akun asli di perangkat yang sama
@@ -102,6 +141,8 @@ export default function KonsolJadwal({ jadwalRef, onHariBaru, onMasukAtur, onSel
       getar(25)
     }, akhirAnimasi + 120))
     timerRef.current.push(setTimeout(() => onSelesaiIsi?.(), akhirAnimasi + 900))
+    // sesudah centang besarnya sempat terlihat, konsol pindah ke tampilan biasa (dengan tombol akhiri minggu)
+    timerRef.current.push(setTimeout(() => setFase('awal'), akhirAnimasi + 2800))
   }
 
   // Ada cadangan (diisi lewat slide, kurang dari 24 jam): kembali ke jadwal sebelumnya. Tidak ada cadangan (jadwal diisi manual
@@ -128,8 +169,43 @@ export default function KonsolJadwal({ jadwalRef, onHariBaru, onMasukAtur, onSel
     )
   }
 
-  if (jadwalAda || fase === 'selesai') {
-    const baru = fase === 'selesai'
+  function ubahMinggu(nilai) {
+    onAkhiri?.(nilai)
+    if (nilai) playLunasSemua()
+    else playKonsolMati()
+    getar(nilai ? 25 : 15)
+  }
+
+  if (jadwalAda && diakhiri) {
+    return (
+      <div className="tv-nyala" style={{ ...s.baris, gap: 12, height: 60 }}>
+        <div style={{ ...s.kotakCek, background: '#FF9A3C', boxShadow: '0 0 14px rgba(255,154,60,0.6)' }}>
+          <svg width="22" height="22" viewBox="0 0 8 8" fill="#04192A" shapeRendering="crispEdges" aria-hidden="true"><path d="M1 0h1v8H1zM2 1h5v1H6v1h1v2H2z" /></svg>
+        </div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ ...s.judul, color: '#FF9A3C' }}>{x.diakhiri}</div>
+          <div style={{ ...s.redup, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.diakhiriSub}</div>
+        </div>
+        <button type="button" data-tanpa-suara className="tekan" style={s.undo} onClick={() => ubahMinggu(false)}>{x.buka}</button>
+      </div>
+    )
+  }
+
+  // jadwal terisi: status ringkas di atas, tombol tahan untuk mengakhiri minggu di bawahnya
+  if (jadwalAda && fase === 'awal') {
+    return (
+      <div style={s.kolom}>
+        <div style={{ ...s.baris, justifyContent: 'space-between', gap: 8, height: 20 }}>
+          <span style={{ ...s.judul, color: '#4ADE80', fontSize: 10 }}>✓ {x.terisi}</span>
+          <button type="button" data-tanpa-suara className="tekan" style={{ ...s.undo, padding: '3px 8px' }} onClick={batalkanIsi}>{undo ? x.undo : x.reset}</button>
+        </div>
+        <TombolTahan label={x.akhiri} onPenuh={() => ubahMinggu(true)} />
+      </div>
+    )
+  }
+
+  if (fase === 'selesai') {
+    const baru = true
     return (
       <div style={{ ...s.baris, gap: 12, height: 60 }}>
         <div className={baru ? 'cek-kotak' : undefined} style={s.kotakCek}>
@@ -176,6 +252,8 @@ const s = {
   seg: { display: 'flex', gap: 4 },
   petak: { flex: 1, height: 9, transition: 'background 0.12s' },
   kotakCek: { position: 'relative', width: 40, height: 40, flexShrink: 0, background: '#4ADE80', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 14px rgba(74,222,128,0.6)' },
+  tahan: { position: 'relative', overflow: 'hidden', height: 34, padding: '0 8px', fontFamily: 'inherit', fontSize: 9, letterSpacing: '0.04em', color: '#FFFFFF', background: 'transparent', border: '2px solid #FF9A3C', borderRadius: 0, whiteSpace: 'nowrap', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'manipulation' },
+  tahanIsi: { position: 'absolute', inset: 0, background: '#C2600F', transformOrigin: 'left' },
   undo: { flexShrink: 0, padding: '6px 8px', fontFamily: 'inherit', fontSize: 9, color: '#FFD23F', background: 'transparent', border: '1px solid #FFD23F', borderRadius: 0 },
   percik: { position: 'absolute', left: 17, top: 17, width: 6, height: 6, opacity: 0, pointerEvents: 'none' },
 }

@@ -92,7 +92,8 @@ const JadwalMingguan = forwardRef(function JadwalMingguan(
   // Mode baca (ojek, atau penumpang setelah jadwal disimpan): kartu per hari. Mode isi tetap daftar ringkas satu layar.
   const hariAktif = ambilHariAktif(draft)
   if (!bisaEdit && hariAktif.length >= 1) {
-    return <JadwalBacaOjek key={hariAktif.map((h) => h.key).join('-')} hari={hariAktif} onTandaiSelesai={bisaTandaiSelesai ? onTandaiSelesai : undefined} />
+    const diakhiri = Boolean(draft.diakhiri)
+    return <JadwalBacaOjek key={hariAktif.map((h) => h.key).join('-')} hari={hariAktif} diakhiri={diakhiri} onTandaiSelesai={bisaTandaiSelesai && !diakhiri ? onTandaiSelesai : undefined} />
   }
 
   return (

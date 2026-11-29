@@ -6,7 +6,7 @@ import JadwalMingguan from '../components/JadwalMingguan.jsx'
 import KonsolJadwal from '../components/KonsolJadwal.jsx'
 import TombolSiku from '../components/TombolSiku.jsx'
 
-export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJadwal, slotKonsol, konsolSendiri = true, tvNyala = false }) {
+export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJadwal, onAkhiriMinggu, slotKonsol, konsolSendiri = true, tvNyala = false }) {
   const { t } = useLanguage()
   const { isDemo } = useAuth()
   const [modeAtur, setModeAtur] = useState(false)
@@ -42,7 +42,7 @@ export default function OjekJadwalTab({ jadwalMingguan, onTandaiSelesai, simpanJ
 
       <p style={s.catatan}>{isDemo ? t.jadwalCatatanOjekDemo : t.jadwalCatatanOjek}</p>
 
-      {slotKonsol && konsolSendiri && createPortal(<div className={tvNyala ? 'tv-nyala' : undefined}><KonsolJadwal jadwalRef={jadwalRef} onHariBaru={setHariBaru} onMasukAtur={() => setModeAtur(true)} onSelesaiIsi={() => setModeAtur(false)} onSedangIsi={setSedangIsi} jadwalAda={jadwalAda} onSimpan={simpanJadwal} /></div>, slotKonsol)}
+      {slotKonsol && konsolSendiri && createPortal(<div className={tvNyala ? 'tv-nyala' : undefined}><KonsolJadwal jadwalRef={jadwalRef} onHariBaru={setHariBaru} onMasukAtur={() => setModeAtur(true)} onSelesaiIsi={() => setModeAtur(false)} onSedangIsi={setSedangIsi} jadwalAda={jadwalAda} onSimpan={simpanJadwal} diakhiri={Boolean(jadwalMingguan?.diakhiri)} onAkhiri={(nilai) => { setModeAtur(false); Promise.resolve(onAkhiriMinggu?.(nilai)).catch((e) => console.error('Gagal mengubah status minggu:', e)) }} /></div>, slotKonsol)}
     </main>
   )
 }
