@@ -235,7 +235,7 @@ export default function BubblePesan({ teks, foto, suara, durasi, onTutup, cermin
         {besar && createPortal(
           <div
             className={besar.menutup ? 'foto-latar-keluar' : 'foto-latar-masuk'}
-            style={s.overlay}
+            data-popup style={s.overlay}
             onClick={tutupBesar}
             onContextMenu={(e) => e.preventDefault()}
           >

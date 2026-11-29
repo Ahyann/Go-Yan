@@ -52,7 +52,7 @@ export default function RodaPesan({ pusat, terpilih, pesanCepat }) {
     .sort((a, b) => (a === terpilih ? 1 : b === terpilih ? -1 : 0))
 
   return createPortal(
-    <div role="menu" style={s.lapis}>
+    <div role="menu" data-popup style={s.lapis}>
       <div className="quick-chat-roda" style={{ ...s.isi, transformOrigin: `${pusat.x}px ${pusat.y}px` }}>
         <svg aria-hidden="true" style={s.svg}>
           <defs>

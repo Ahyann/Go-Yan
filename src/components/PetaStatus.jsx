@@ -864,7 +864,7 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
       {fotoBesar && createPortal(
         <div
           className={fotoBesar.menutup ? 'foto-latar-keluar' : 'foto-latar-masuk'}
-          style={s.latarFoto}
+          data-popup style={s.latarFoto}
           onClick={tutupFoto}
           onContextMenu={(e) => e.preventDefault()}
           role="dialog"

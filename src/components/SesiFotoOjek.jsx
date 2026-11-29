@@ -187,7 +187,7 @@ export function FotoPeta({ sesi, mandiri = false }) {
   const zl = mandiri ? 899 : 1150
   return (
     <>
-      <div className={fase === 'kamera' ? 'tv-nyala' : kirim ? 'foto-lapis-hilang' : fase === 'tutup' ? 'tv-mati' : undefined} style={{ ...s.lapis, zIndex: zl, ...(mandiri ? { padding: '0 14px 150px', gap: 12, background: 'rgba(1, 42, 64, 0.86)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' } : null) }}>
+      <div className={fase === 'kamera' ? 'tv-nyala' : kirim ? 'foto-lapis-hilang' : fase === 'tutup' ? 'tv-mati' : undefined} data-popup={mandiri || undefined} style={{ ...s.lapis, zIndex: zl, ...(mandiri ? { padding: '0 14px 150px', gap: 12, background: 'rgba(1, 42, 64, 0.86)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' } : null) }}>
         {mandiri && !kirim && fase !== 'tutup' && <span style={s.labelCam}>{fase === 'kamera' ? x.kamera : x.preview}</span>}
         <div style={s.bingkai}>
           {fase === 'kamera' && <video ref={videoRef} style={{ ...s.vfIsi, transform: balik ? 'scaleX(-1)' : undefined }} playsInline muted />}

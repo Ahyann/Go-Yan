@@ -6,7 +6,7 @@ export default function MonthPickerPopup({ bulan, tahun, onClose, onSelect }) {
   const [tahunLihat, setTahunLihat] = useState(tahun)
 
   return (
-    <div style={s.overlay} onClick={onClose}>
+    <div data-popup style={s.overlay} onClick={onClose}>
       <div style={s.sheet} onClick={(e) => e.stopPropagation()}>
         <div style={s.yearRow}>
           <button style={s.arrow} onClick={() => setTahunLihat((tahunLama) => tahunLama - 1)} aria-label={t.ariaTahunSebelumnya}>‹</button>

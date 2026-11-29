@@ -44,7 +44,7 @@ function KameraLangsung({ onAmbil, onBatal, onGagal }) {
   }, [hadap])
 
   return createPortal(
-    <div style={s.overlay} onClick={onBatal}>
+    <div data-popup style={s.overlay} onClick={onBatal}>
       <div style={s.sheet} onClick={(e) => e.stopPropagation()}>
         <video ref={videoRef} style={{ ...s.gambar, background: '#000', transform: balik ? 'scaleX(-1)' : undefined }} playsInline muted />
         <div style={s.baris}>
@@ -140,7 +140,7 @@ export default function TombolFoto({ onKirimFoto, disabled, onSelesai, kecil = f
       )}
 
       {pratinjau && createPortal(
-        <div style={s.overlay} onClick={() => setPratinjau(null)}>
+        <div data-popup style={s.overlay} onClick={() => setPratinjau(null)}>
           <div style={s.sheet} onClick={(e) => e.stopPropagation()}>
             <img src={pratinjau} alt="" style={s.gambar} />
             <div style={s.baris}>

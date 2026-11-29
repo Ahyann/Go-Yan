@@ -105,7 +105,7 @@ function PopupGanti({ ikon, pilihanIkon, warnaKey, onPilihWarna, onBatal, onSimp
   }
 
   return createPortal(
-    <div className={tutup ? 'go-overlay-tutup' : 'go-overlay-buka'} style={s.overlay} onClick={batalkan}>
+    <div className={tutup ? 'go-overlay-tutup' : 'go-overlay-buka'} data-popup style={s.overlay} onClick={batalkan}>
       <div className={tutup ? 'go-sheet-tutup' : 'go-sheet-buka'} style={{ ...s.sheet, borderTop: `2px solid ${a}` }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t.gantiFoto}>
         <div style={s.sheetJudul}>{t.gantiFoto}</div>
 

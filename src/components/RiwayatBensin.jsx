@@ -99,7 +99,7 @@ export default function RiwayatBensin({ bulan, tahun }) {
       </section>
 
       {itemEdit && (
-        <div style={s.overlay} onClick={() => setItemEdit(null)}>
+        <div data-popup style={s.overlay} onClick={() => setItemEdit(null)}>
           <div style={s.sheet} onClick={(e) => e.stopPropagation()}>
             <div style={s.judulPopup}>{k.ubahIsi}</div>
             <label style={s.labelPopup}>

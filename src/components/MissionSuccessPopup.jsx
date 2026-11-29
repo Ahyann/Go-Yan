@@ -39,7 +39,7 @@ export default function MissionSuccessPopup({ onDismiss }) {
   }
 
   return createPortal(
-    <div style={s.overlay} onClick={handleClose}>
+    <div data-popup style={s.overlay} onClick={handleClose}>
       <div
         style={{ ...s.card, ...(tampil ? s.cardTampil : s.cardSembunyi) }}
         onClick={(e) => e.stopPropagation()}

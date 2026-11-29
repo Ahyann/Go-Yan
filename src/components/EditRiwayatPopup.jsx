@@ -21,7 +21,7 @@ export default function EditRiwayatPopup({ item, onClose, onSimpan }) {
   }
 
   return (
-    <div style={s.overlay} onClick={onClose}>
+    <div data-popup style={s.overlay} onClick={onClose}>
       <div style={s.sheet} onClick={(e) => e.stopPropagation()}>
         <div style={s.judul}>{t.editRiwayatTitle}</div>
 

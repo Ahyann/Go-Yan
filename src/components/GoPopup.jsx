@@ -43,7 +43,7 @@ export default function GoPopup({ onClose, onSubmit }) {
   }
 
   return createPortal(
-    <div className={menutup ? 'go-overlay-tutup-cepat' : 'go-overlay-buka'} style={s.overlay} onClick={tutup}>
+    <div className={menutup ? 'go-overlay-tutup-cepat' : 'go-overlay-buka'} data-popup style={s.overlay} onClick={tutup}>
       <div className={menutup ? 'go-sheet-tutup-cepat' : 'go-sheet-buka'} style={s.sheet} onClick={(e) => e.stopPropagation()}>
         <div style={s.toggleRow}>
           <button

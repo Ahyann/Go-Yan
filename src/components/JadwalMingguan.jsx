@@ -160,7 +160,7 @@ const JadwalMingguan = forwardRef(function JadwalMingguan(
       )}
 
       {editing && createPortal(
-        <div style={s.overlay} onClick={handleCancelJam}>
+        <div data-popup style={s.overlay} onClick={handleCancelJam}>
           <div style={s.sheet} onClick={(e) => e.stopPropagation()}>
             <div style={s.sheetTitle}>
               {labelHariEditing} · {editing.aksi === 'antar' ? t.antar : t.jemput}
