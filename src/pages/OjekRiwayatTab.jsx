@@ -92,7 +92,7 @@ export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat,
 
       {mode === 'bensin' ? <RiwayatBensin bulan={bulanAktif} tahun={tahunAktif} /> : (
       <>
-      {/* Dua kartu ringkasan bersiku piksel: kiri belum ditransfer (merah), kanan diterima (cyan) yang bisa digeser: total lalu bulan ini */}
+      {/* Dua kartu ringkasan bersiku piksel: kiri belum ditransfer (merah), kanan diterima (cyan) yang bisa digeser: bulan ini lalu total */}
       <div style={s.ringkasanRow}>
         <section style={s.kartuRingkas}>
           <div style={s.scrollPage}>
@@ -190,8 +190,8 @@ function DiterimaCarousel({ totalSemua, jumlahSemua, totalBulanIni, jumlahBulanI
   }
 
   const halamanList = [
-    { label: t.sudahDiterima, angka: totalSemua, sub: `${jumlahSemua} ${t.satuanPerjalanan}` },
     { label: `${t.sudahDiterima} ${labelBulan}`, angka: totalBulanIni, sub: `${jumlahBulanIni} ${t.satuanPerjalanan}` },
+    { label: t.sudahDiterima, angka: totalSemua, sub: `${jumlahSemua} ${t.satuanPerjalanan}` },
   ]
 
   return (
