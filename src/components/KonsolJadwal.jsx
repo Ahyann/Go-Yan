@@ -46,13 +46,13 @@ const PERCIK = [[-26, -22, 0], [0, -30, 0.03], [26, -22, 0.06], [32, 2, 0.02], [
 const TEKS = {
   id: {
     judulJadwal: 'JADWAL MINGGUAN', belumDiisi: 'BELUM DIISI', geser: 'GESER UNTUK ISI JADWAL', mengisi: 'MENGISI JADWAL…',
-    terisi: 'JADWAL TERISI', tersimpan: 'TERSIMPAN · RESET TIAP SENIN', undo: 'UNDO', reset: 'RESET',
-    akhiri: 'TAHAN UNTUK AKHIRI MINGGU INI', diakhiri: 'MINGGU INI SELESAI', diakhiriSub: 'RESET TIAP SENIN', buka: 'BUKA LAGI',
+    terisi: 'JADWAL TERISI', tersimpan: 'TERSIMPAN', undo: 'UNDO', reset: 'RESET',
+    akhiri: 'TAHAN UNTUK AKHIRI MINGGU INI', diakhiri: 'MINGGU INI SELESAI', diakhiriSub: 'JADWAL TETAP TERSIMPAN', buka: 'BUKA LAGI',
   },
   en: {
     judulJadwal: 'WEEKLY SCHEDULE', belumDiisi: 'NOT SET', geser: 'SWIPE TO FILL SCHEDULE', mengisi: 'FILLING SCHEDULE…',
-    terisi: 'SCHEDULE FILLED', tersimpan: 'SAVED · RESETS EVERY MONDAY', undo: 'UNDO', reset: 'RESET',
-    akhiri: 'HOLD TO END THIS WEEK', diakhiri: 'THIS WEEK IS OVER', diakhiriSub: 'RESETS EVERY MONDAY', buka: 'REOPEN',
+    terisi: 'SCHEDULE FILLED', tersimpan: 'SAVED', undo: 'UNDO', reset: 'RESET',
+    akhiri: 'HOLD TO END THIS WEEK', diakhiri: 'THIS WEEK IS OVER', diakhiriSub: 'SCHEDULE IS KEPT', buka: 'REOPEN',
   },
 }
 
@@ -94,8 +94,8 @@ function TombolTahan({ label, onPenuh }) {
 }
 
 // Isi konsol bawah saat tab Schedule ojek terbuka. Jadwal kosong: slide untuk mengisi jadwal biasa. Hari terisi berurutan
-// (baris menyala, tik naik nada) dan jadwal langsung tersimpan; sesudahnya konsol menampilkan JADWAL TERISI sampai jadwal
-// direset tiap Senin, jadi tidak perlu menggeser lagi.
+// (baris menyala, tik naik nada) dan jadwal langsung tersimpan; sesudahnya konsol menampilkan JADWAL TERISI selama
+// jadwalnya masih ada, jadi tidak perlu menggeser lagi.
 export default function KonsolJadwal({ jadwalRef, onHariBaru, onMasukAtur, onSelesaiIsi, onSedangIsi, jadwalAda, onSimpan, diakhiri = false, onAkhiri }) {
   const { lang } = useLanguage()
   const { isDemo } = useAuth()

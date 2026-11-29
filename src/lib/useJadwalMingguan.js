@@ -14,38 +14,6 @@ const KOSONG = {
   minggu: { antar: { aktif: false, jam: '' }, jemput: { aktif: false, jam: '' }, selesai: false },
 }
 
-function formatTanggalLokal(d) {
-  const tahun = d.getFullYear()
-  const bulan = String(d.getMonth() + 1).padStart(2, '0')
-  const tanggal = String(d.getDate()).padStart(2, '0')
-  return `${tahun}-${bulan}-${tanggal}`
-}
-
-export function kodeMingguIni() {
-  const d = new Date()
-  const hari = d.getDay()
-
-  // Minggu jadwal dimulai Senin 00:00 (jadwal berisi Senin sampai Minggu, jadi direset saat Senin dimulai)
-  const mundurHari = (hari - 1 + 7) % 7
-
-  const referensi = new Date(d)
-  referensi.setDate(d.getDate() - mundurHari)
-  referensi.setHours(0, 0, 0, 0)
-
-  return formatTanggalLokal(referensi)
-}
-
-// Jadwal lama memakai kode Sabtu 12:00. Kode Sabtu itu masih dianggap minggu ini kalau jatuh antara Sabtu sebelum
-// Senin minggu ini sampai Sabtu minggu ini, supaya jadwal yang sudah diisi tidak hilang saat aturan reset berganti.
-function kodeLamaMasihBerlaku(kode, mingguSekarang) {
-  if (!kode) return false
-  const k = new Date(`${kode}T12:00:00`)
-  if (Number.isNaN(k.getTime()) || k.getDay() !== 6) return false
-  const senin = new Date(`${mingguSekarang}T12:00:00`).getTime()
-  const selisihHari = Math.round((k.getTime() - senin) / 86400000)
-  return selisihHari >= -2 && selisihHari <= 5
-}
-
 export function useJadwalMingguan() {
   const { user, isDemo } = useAuth()
   const [jadwal, setJadwal] = useState(undefined)
@@ -57,32 +25,22 @@ export function useJadwalMingguan() {
   useEffect(() => {
     if (!user) return
 
+    // Jadwal tidak direset otomatis: tetap tampil sampai diubah, dikosongkan, atau minggunya diakhiri
     const berhentiDengar = onSnapshot(REF, (snap) => {
-      const mingguSekarang = kodeMingguIni()
-
-      if (!snap.exists()) {
-        setJadwal({ ...KOSONG, kodeMinggu: mingguSekarang })
-        return
-      }
-
-      const data = snap.data()
-      if (data.kodeMinggu !== mingguSekarang && !kodeLamaMasihBerlaku(data.kodeMinggu, mingguSekarang)) {
-        setJadwal({ ...KOSONG, kodeMinggu: mingguSekarang })
-        return
-      }
-
-      setJadwal({ ...KOSONG, ...data })
+      setJadwal(snap.exists() ? { ...KOSONG, ...snap.data() } : { ...KOSONG })
     })
     return berhentiDengar
   }, [user, REF])
 
   async function simpanJadwal(dataBaru) {
-    // jadwal yang disimpan ulang dianggap baru: tanda "minggu ini selesai" tidak ikut terbawa
-    const { diakhiri, ...isi } = dataBaru
-    await setDoc(REF, { ...isi, kodeMinggu: kodeMingguIni() })
+    // Jadwal yang disimpan ulang sesudah minggunya diakhiri dianggap minggu baru: tanda selesai dan centang tiap hari
+    // tidak ikut terbawa. kodeMinggu (sisa data lama dari zaman reset mingguan) ikut dibuang.
+    const { diakhiri, kodeMinggu, ...isi } = dataBaru
+    if (diakhiri) Object.keys(KOSONG).forEach((hari) => { if (isi[hari]) isi[hari] = { ...isi[hari], selesai: false } })
+    await setDoc(REF, isi)
   }
 
-  // Minggu ini ditandai selesai (atau dibuka lagi). Jadwalnya tetap tersimpan; hilang sendiri saat reset Senin.
+  // Minggu ini ditandai selesai (atau dibuka lagi). Jadwalnya tetap tersimpan.
   async function akhiriMinggu(nilai) {
     await setDoc(REF, { diakhiri: nilai }, { merge: true })
   }
