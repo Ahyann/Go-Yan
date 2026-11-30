@@ -11,20 +11,31 @@ import LogoLabaSentuh from '../components/LogoLabaSentuh.jsx'
 import { mulaiTransisiDemo, selesaiTransisiDemo } from '../lib/transisiDemo'
 
 // Blokir login setelah salah password berkali-kali. Disimpan di localStorage supaya refresh halaman tidak membuka blokir.
-// Setelah blokir pertama (3 kali salah), SETIAP salah lagi langsung memblokir dengan waktu yang makin lama.
+// Setelah blokir pertama (5 kali salah), SETIAP salah lagi langsung memblokir dengan waktu yang makin lama.
 // Lama blokir: 30 detik, 5 menit, 10 menit, lalu bertambah 10 menit tiap kali (maksimal 1 jam).
-// Berhasil login menghapus semua hitungan ini, jadi setelah logout dan salah 3 kali lagi, mulai lagi dari 30 detik.
-const BATAS_GAGAL = 3
+// Berhasil login menghapus semua hitungan ini, jadi setelah logout dan salah 5 kali lagi, mulai lagi dari 30 detik.
+// Hitungan juga pulih sendiri kalau sudah MASA_PULIH_MS lewat sejak salah terakhir (atau sejak blokir berakhir), supaya
+// salah ketik kemarin tidak ikut menghitung dan satu salah hari ini tidak langsung kena blokir 5 menit.
+const BATAS_GAGAL = 5
+const MASA_PULIH_MS = 15 * 60_000
 const durasiBlok = (ke) => (ke === 0 ? 30_000 : ke === 1 ? 300_000 : Math.min(600_000 * (ke - 1), 3_600_000))
 const KUNCI_BLOK = 'goyan:loginBlok'
 const KODE_SALAH = ['auth/invalid-credential', 'auth/invalid-email', 'auth/wrong-password', 'auth/user-not-found']
+const BLOK_KOSONG = { gagal: 0, ke: 0, sampai: 0, terakhir: 0 }
+
+// Selama masih terblokir hitungan dibiarkan. Data lama tanpa `terakhir` dianggap sudah basi dan ikut dikosongkan.
+function pulihKalauLama(d, kini = Date.now()) {
+  if (d.sampai > kini) return d
+  if (!d.gagal && !d.ke) return d
+  return kini - Math.max(d.terakhir, d.sampai) > MASA_PULIH_MS ? BLOK_KOSONG : d
+}
 
 function bacaBlok() {
   try {
     const d = JSON.parse(localStorage.getItem(KUNCI_BLOK) || '{}')
-    return { gagal: d.gagal || 0, ke: d.ke || 0, sampai: d.sampai || 0 }
+    return pulihKalauLama({ gagal: d.gagal || 0, ke: d.ke || 0, sampai: d.sampai || 0, terakhir: d.terakhir || 0 })
   } catch {
-    return { gagal: 0, ke: 0, sampai: 0 }
+    return BLOK_KOSONG
   }
 }
 function simpanBlok(d) {
@@ -101,7 +112,7 @@ export default function LoginPage() {
       setSekarang(kini)
       if (kini >= blok.sampai) {
         // gagal dibiarkan satu langkah di bawah batas: satu salah lagi langsung memblokir lagi, dengan waktu lebih lama
-        const baru = { ...blok, gagal: BATAS_GAGAL - 1, sampai: 0 }
+        const baru = { ...blok, gagal: BATAS_GAGAL - 1, sampai: 0, terakhir: kini }
         simpanBlok(baru)
         setBlok(baru)
       }
@@ -110,15 +121,17 @@ export default function LoginPage() {
   }, [blok])
 
   function catatGagal() {
-    const gagal = blok.gagal + 1
+    const kini = Date.now()
+    const dasar = pulihKalauLama(blok, kini) // app dibiarkan terbuka lama: hitungan basi tidak ikut dihitung
+    const gagal = dasar.gagal + 1
     if (gagal < BATAS_GAGAL) {
-      const baru = { ...blok, gagal }
+      const baru = { ...dasar, gagal, terakhir: kini }
       simpanBlok(baru)
       setBlok(baru)
       return
     }
-    const durasi = durasiBlok(blok.ke)
-    const baru = { gagal, ke: blok.ke + 1, sampai: Date.now() + durasi }
+    const durasi = durasiBlok(dasar.ke)
+    const baru = { gagal, ke: dasar.ke + 1, sampai: kini + durasi, terakhir: kini }
     simpanBlok(baru)
     setBlok(baru)
     setSekarang(Date.now())
@@ -144,7 +157,7 @@ export default function LoginPage() {
     // hanya tombol yang menunjukkan loading dan pesan error kalau gagal.
     try {
       await signInWithEmailAndPassword(auth, usernameKeEmail(username), password)
-      simpanBlok({ gagal: 0, ke: 0, sampai: 0 }) // berhasil masuk: hitungan salah dan tingkat blokir dimulai dari awal
+      simpanBlok(BLOK_KOSONG) // berhasil masuk: hitungan salah dan tingkat blokir dimulai dari awal
       mulaiTransisiDemo('masuk', 900)
     } catch (err) {
       setError(PESAN_ERROR[err.code] || t.errGeneric)
