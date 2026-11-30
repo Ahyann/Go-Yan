@@ -11,8 +11,8 @@ import { getar } from '../lib/getar'
 const layarSentuh = () => window.matchMedia('(pointer: coarse)').matches
 
 const TEKS = {
-  id: { kamera: 'CAMERA', preview: 'PREVIEW', batal: 'BATAL', ulangi: 'ULANGI', kirim: 'KIRIM', kirimFajri: 'KIRIM KE FAJRI', terkirim: 'TERKIRIM', balik: 'Balik kamera', info: 'ARAHKAN KE TUJUAN' },
-  en: { kamera: 'CAMERA', preview: 'PREVIEW', batal: 'CANCEL', ulangi: 'RETAKE', kirim: 'SEND', kirimFajri: 'SEND TO FAJRI', terkirim: 'SENT', balik: 'Switch camera', info: 'AIM AT THE SPOT' },
+  id: { kamera: 'CAMERA', preview: 'PREVIEW', batal: 'BATAL', ulangi: 'ULANGI', kirim: 'KIRIM', kirimFajri: 'KIRIM KE FAJRI', kirimAhyan: 'KIRIM KE AHYAN', terkirim: 'TERKIRIM', balik: 'Balik kamera', info: 'ARAHKAN KE TUJUAN' },
+  en: { kamera: 'CAMERA', preview: 'PREVIEW', batal: 'CANCEL', ulangi: 'RETAKE', kirim: 'SEND', kirimFajri: 'SEND TO FAJRI', kirimAhyan: 'SEND TO AHYAN', terkirim: 'SENT', balik: 'Switch camera', info: 'AIM AT THE SPOT' },
 }
 
 export function useSesiFoto({ aktif, onKirimFoto, suaraKeras = false }) {
@@ -215,7 +215,7 @@ export function FotoPeta({ sesi, mandiri = false }) {
 }
 
 // Mengganti isi layar konsol bawah selama sesi foto: tombol potret di tengah, batal di kiri, balik kamera di kanan
-export function FotoKonsol({ sesi }) {
+export function FotoKonsol({ sesi, keOjek = false }) {
   const { lang } = useLanguage()
   const { isDemo } = useAuth()
   const x = TEKS[lang] || TEKS.id
@@ -243,7 +243,7 @@ export function FotoKonsol({ sesi }) {
       <div key="preview" className="tv-nyala" style={s.barisKonsol}>
         <button type="button" data-tanpa-suara className="tekan" style={{ ...s.tombol, ...s.tombolBatal }} onClick={sesi.batal}><IkonX /></button>
         <button type="button" data-tanpa-suara className="tekan" style={s.tombol} onClick={sesi.ulangi}><IkonUlang />{x.ulangi}</button>
-        <button type="button" data-tanpa-suara className="tekan" style={s.tombolKirim} onClick={sesi.kirim}><IkonKirim />{isDemo ? x.kirim : x.kirimFajri}</button>
+        <button type="button" data-tanpa-suara className="tekan" style={s.tombolKirim} onClick={sesi.kirim}><IkonKirim />{isDemo ? x.kirim : keOjek ? x.kirimAhyan : x.kirimFajri}</button>
       </div>
     )
   }

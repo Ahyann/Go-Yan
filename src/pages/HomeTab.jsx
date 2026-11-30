@@ -66,7 +66,7 @@ export default function HomeTab({ permintaan, lokasiAktif, lokasiError, mulaiLok
   const isiKartu = sesiFoto.fase ? (
     // Selama sesi foto, baris pesan di kartu berganti jadi tombol potret (batal, shutter, balik kamera) dengan efek layar menyala
     <div style={{ fontFamily: "'Silkscreen', monospace" }}>
-      <FotoKonsol sesi={sesiFoto} />
+      <FotoKonsol sesi={sesiFoto} keOjek />
     </div>
   ) : (
     <>
