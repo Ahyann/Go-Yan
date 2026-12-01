@@ -264,6 +264,9 @@ export const translations = {
     yourOffice: 'Your Office',
     fajriOffice: "Fajri's Office",
     passengerOffice: "Passenger's Office",
+    yourHome: 'Your Home',
+    fajriHome: "Fajri's Home",
+    passengerHome: "Passenger's Home",
     gantiFoto: 'Ganti foto profil',
   },
   en: {
@@ -531,6 +534,9 @@ export const translations = {
     yourOffice: 'Your Office',
     fajriOffice: "Fajri's Office",
     passengerOffice: "Passenger's Office",
+    yourHome: 'Your Home',
+    fajriHome: "Fajri's Home",
+    passengerHome: "Passenger's Home",
     gantiFoto: 'Change profile photo',
   },
 }

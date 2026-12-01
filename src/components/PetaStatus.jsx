@@ -22,6 +22,7 @@ import { ambilPetaTerakhir, simpanPetaTerakhir } from '../lib/petaTerakhir'
 import BubblePesan, { geserPopupCermin, geserPopupFoto, geserPopupTeksCermin } from './BubblePesan.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import MarkerRumah from './MarkerRumah.jsx'
 
 const PUSAT_DEFAULT = [-6.2088, 106.8456]
 const KEY_PETA_TERAKHIR = 'go-yan-peta-terakhir-penumpang'
@@ -734,6 +735,8 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
             </div>
           </Popup>
         </Marker>
+
+        <MarkerRumah label={t.yourHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
 
         <Marker
           ref={markerKampusRef}

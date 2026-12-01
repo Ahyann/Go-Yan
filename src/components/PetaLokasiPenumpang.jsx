@@ -17,6 +17,7 @@ import BubblePesan, { geserPopupCermin, geserPopupFoto, geserPopupTeksCermin } f
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { LOKASI_OFFICE, LOKASI_UPN } from '../lib/constants'
+import MarkerRumah from './MarkerRumah.jsx'
 
 const PUSAT_DEFAULT = [-6.2088, 106.8456]
 // Ukuran dan jarak tombol kontrol, hampir sama dengan peta di akun Fajri tapi sedikit lebih kecil.
@@ -289,6 +290,8 @@ export default function PetaLokasiPenumpang({
             </div>
           </Popup>
         </Marker>
+
+        <MarkerRumah label={isDemo ? t.passengerHome : t.fajriHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
 
         <Marker
           ref={markerKampusRef}

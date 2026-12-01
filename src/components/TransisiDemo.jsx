@@ -3,17 +3,12 @@ import { GAMBAR, KOLOM } from './SplashLabaLaba.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useTransisiDemo, selesaiTransisiDemo, tandaiPulang } from '../lib/transisiDemo'
-import { playMaintenanceMasuk, playMaintenanceBar, playMaintenancePulang } from '../lib/sound'
+import { playMaintenanceMasuk, playMaintenancePulang } from '../lib/sound'
 
 const BARIS = GAMBAR.length
 const LAMA_FOKUS = 650 // kaca dari buram ke bening
 const TINGGI_PESAN = 270 // ruang di bawah layar maintenance untuk bar, tulisan, dan tombol
 const SIKLUS_PASANG = 3000 // lama satu putaran potongan logo copot lalu terpasang lagi
-// bar kotak layar maintenance (detik); satu putaran sama dengan lama animasinya di index.css
-const BAR_MULAI = 0.9 // sesudah bunyi pembuka selesai
-const BAR_PUTARAN = 3
-const BAR_JEDA = 0.18
-const BAR_BERBUNYI = 3 // bunyinya hanya di tiga putaran pertama, supaya tidak mengganggu kalau layarnya dibiarkan terbuka
 const LAMA_TUTUP = 220 // memudar biasa, dipakai kalau logo di halaman login tidak ada
 const LAMA_RAPAT = 260 // potongan merapat dan berkilat sebelum logo terbang pulang
 const LAMA_PULANG = 650
@@ -98,7 +93,7 @@ export default function TransisiDemo() {
 
   // Maintenance: logo naik dan mengecil, lalu potongannya copot dan terpasang lagi terus-menerus
   const refLogo = useRef(null)
-  const refGerak = useRef({ potongan: [], hentikanBunyi: () => {} })
+  const refGerak = useRef([]) // animasi potongan logo yang berulang
   useEffect(() => {
     if (!maintenance) return undefined
     playMaintenanceMasuk()
@@ -128,12 +123,8 @@ export default function TransisiDemo() {
         { transform: 'none', background: '#5ED0FF', offset: 1 },
       ], { duration: SIKLUS_PASANG, delay: 500 + (i % 48) * 45, iterations: Infinity, easing: 'ease-in-out' }, potongan)
     })
-    const hentikanBunyi = diam ? () => {} : playMaintenanceBar(BAR_MULAI, BAR_PUTARAN, BAR_JEDA, BAR_BERBUNYI)
-    refGerak.current = { potongan, hentikanBunyi }
-    return () => {
-      animasi.concat(potongan).forEach((a) => a.cancel())
-      hentikanBunyi()
-    }
+    refGerak.current = potongan
+    return () => animasi.concat(potongan).forEach((a) => a.cancel())
   }, [maintenance, kotak])
 
   // begitu akun demo sudah login (app demo sudah ada di balik kaca), langsung masuk ke transisi fokus, tanpa menunggu
@@ -161,8 +152,7 @@ export default function TransisiDemo() {
     tandaiPulang()
     setTahapPulang('rapat')
     playMaintenancePulang()
-    refGerak.current.hentikanBunyi()
-    refGerak.current.potongan.forEach((a) => a.cancel())
+    refGerak.current.forEach((a) => a.cancel())
     if (!diam) {
       refKotak.current.forEach((n) => n?.animate([{ background: '#FFFFFF', transform: 'scale(1.18)' }, { background: '#5ED0FF', transform: 'none' }], { duration: LAMA_RAPAT, easing: 'ease-out' }))
     }
@@ -226,7 +216,7 @@ export default function TransisiDemo() {
       {maintenance ? (
         <div className="td-mt-isi" style={s.pesan}>
           <div className="td-mt-bar" aria-hidden="true">
-            {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ animationDelay: `${BAR_MULAI + i * BAR_JEDA}s` }} />)}
+            {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.18}s` }} />)}
           </div>
           <div style={s.judulMt}>{t.maintenanceJudul}</div>
           <div style={s.isiMt}>{t.maintenancePesan}</div>
