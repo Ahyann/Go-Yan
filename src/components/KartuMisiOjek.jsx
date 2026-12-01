@@ -5,6 +5,7 @@ import { usePesanOjek } from '../lib/usePesanOjek'
 import { usePesanPenumpang } from '../lib/usePesanPenumpang'
 import { useRiwayatChat } from '../lib/useRiwayatChat'
 import PemutarSuara from './PemutarSuara.jsx'
+import { SLOT_CHAT, bacaSlotChat, simpanSlotChat } from '../lib/slotChat'
 
 function formatJam(ms) {
   const d = new Date(ms)
@@ -14,18 +15,7 @@ function formatJam(ms) {
 // Kartu misi berjalan di akun ojek, dibuat sama dengan kartu di akun penumpang: strip status yang bisa dibuka
 // (info misi + share lokasi, kolom ketik, foto, suara, kirim) dan kotak CHAT di kanan atas peta.
 // Dipasang di dalam area peta. Tombol Selesai ada di konsol bawah.
-const SLOT_CHAT = ['kanan-atas', 'kanan-bawah', 'kiri-bawah']
-const KUNCI_SLOT_CHAT = 'goyan:slot-chat'
 const ASAL_TRANSFORM = { 'kanan-atas': 'top right', 'kanan-bawah': 'bottom right', 'kiri-bawah': 'bottom left' }
-
-function bacaSlotChat() {
-  try {
-    const nilai = localStorage.getItem(KUNCI_SLOT_CHAT)
-    return SLOT_CHAT.includes(nilai) ? nilai : 'kanan-atas'
-  } catch {
-    return 'kanan-atas'
-  }
-}
 
 // bawah: tinggi dasar peta yang tertutup kartu, supaya pojok bawah ikut naik-turun bersama kartu.
 function gayaSlot(slot, bawah) {
@@ -141,7 +131,7 @@ export default function KartuMisiOjek({ permintaan, lokasiAktif, mulaiLokasi, be
     const tujuan = sorotRef.current
     if (gelembungRef.current) gelembungRef.current.style.transform = ''
     setSlotChat(tujuan)
-    try { localStorage.setItem(KUNCI_SLOT_CHAT, tujuan) } catch { /* abaikan */ }
+    simpanSlotChat(tujuan)
     setSeret(null)
   }
   function klikGelembung() {

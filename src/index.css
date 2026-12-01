@@ -1006,3 +1006,10 @@ button:disabled[aria-label="◀"], button:disabled[aria-label="▶"] { opacity: 
 .tombol-tambah:active b { transform: scale(0.93); }
 @keyframes tambah-denyut { 50% { box-shadow: 0 0 18px #5ED0FF; } }
 @media (prefers-reduced-motion: reduce) { .tombol-tambah b { animation: none; } }
+
+/* Peta ojek: tombol recenter berdenyut pelan supaya kelihatan peta sedang tidak mengikuti motor */
+@keyframes recenter-denyut { 50% { box-shadow: 0 0 0 4px rgba(94, 208, 255, 0.22), 0 0 14px rgba(94, 208, 255, 0.55); } }
+.recenter-peta { animation: recenter-denyut 1.3s ease-in-out infinite; }
+@keyframes kabar-peta-muncul { from { opacity: 0; translate: 0 -6px; } }
+.kabar-peta { animation: kabar-peta-muncul 0.25s cubic-bezier(0.23, 1, 0.32, 1) both; }
+@media (prefers-reduced-motion: reduce) { .recenter-peta, .kabar-peta { animation: none; } }

@@ -18,12 +18,21 @@ import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { LOKASI_OFFICE, LOKASI_UPN } from '../lib/constants'
 import MarkerRumah from './MarkerRumah.jsx'
+import { ArahPeta, TombolArahPeta } from './KendaliArahPeta.jsx'
+import { useArahGerak } from '../lib/useArahGerak'
+import { bacaSlotChat, EVENT_SLOT_CHAT } from '../lib/slotChat'
 
 const PUSAT_DEFAULT = [-6.2088, 106.8456]
 // Ukuran dan jarak tombol kontrol, hampir sama dengan peta di akun Fajri tapi sedikit lebih kecil.
 const JARAK_TOMBOL = 10
 const UKURAN_TOMBOL = 44
 const KEY_PETA_TERAKHIR = 'go-yan-peta-terakhir-ojek'
+// Mode ARAH kembali ke UTARA saat motor tinggal sekian meter dari penumpang (titik jemput dan Fajri lebih mudah
+// dilihat di peta yang diam), dan pulih lagi setelah menjauh.
+const JARAK_DEKAT_METER = 100
+const JARAK_JAUH_METER = 180
+// Pilihan mode terakhir ojek, dipertahankan selama app terbuka supaya pindah tab tidak mengembalikannya ke UTARA
+let modePetaPilihan = 'utara'
 
 const BATAS_PETA = [
   [-11.5, 94.5],
@@ -50,7 +59,10 @@ function buatIkonPenumpang(namaFile, warna) {
 function buatIkonSaya(namaFile, warna) {
   return L.divIcon({
     className: '',
-    html: `<div style="isolation: isolate;">
+    html: `<div style="isolation: isolate; position: relative; width: 24px; height: 24px;">
+      <div data-arah style="position:absolute;left:0;top:0;width:24px;height:24px;pointer-events:none;opacity:0;transition:transform 0.25s linear, opacity 0.2s;">
+        <i style="position:absolute;left:50%;top:-10px;margin-left:-5px;border:5px solid transparent;border-bottom:8px solid #fff;border-top:0;filter:drop-shadow(0 1px 2px #000);"></i>
+      </div>
       <img src="/icons/${namaFile}" style="
         width:24px;height:24px;
         image-rendering: pixelated;
@@ -179,6 +191,110 @@ export default function PetaLokasiPenumpang({
   const bubbleSaya = useBubblePesan(pesanSaya, hapusPesanSaya, 'peta-ahyan:bubble-ahyan')
   const [sinyalLive] = useState(0)
   const markerOfficeRef = useRef(null)
+
+  // Mode peta: 'utara' (peta diam, panah di ikon berputar) atau 'arah' (peta berputar mengikuti arah motor)
+  const [mode, setMode] = useState(modePetaPilihan)
+  const modeAsalRef = useRef(null)
+  const sudahJauhRef = useRef(false)
+  const [ikut, setIkut] = useState(true) // peta mengikuti motor sampai digeser tangan
+  const [kabar, setKabar] = useState(null)
+  const [ukuran, setUkuran] = useState({ w: 0, h: 0 })
+  const [slotChat, setSlotChat] = useState(bacaSlotChat)
+  const arahMotor = useArahGerak(posisiSayaMarker)
+  const putarRef = useRef(null)
+  const jarumRef = useRef(null)
+  const kendaliRef = useRef(null)
+  const arahTampilRef = useRef(null)
+  const kabarTimerRef = useRef(null)
+
+  function tampilkanKabar(teks) {
+    setKabar({ teks, kunci: Date.now() })
+    clearTimeout(kabarTimerRef.current)
+    kabarTimerRef.current = setTimeout(() => setKabar(null), 1800)
+  }
+  useEffect(() => () => clearTimeout(kabarTimerRef.current), [])
+
+  function gantiMode() {
+    const baru = mode === 'utara' ? 'arah' : 'utara'
+    modeAsalRef.current = null
+    modePetaPilihan = baru
+    setMode(baru)
+    setIkut(true)
+    tampilkanKabar(baru === 'arah' ? t.petaModeArah : t.petaModeUtara)
+  }
+
+  // Ukuran area peta, untuk membuat kotak putar yang cukup besar supaya tidak ada sudut kosong saat peta miring
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return undefined
+    const ukur = () => setUkuran({ w: el.clientWidth, h: el.clientHeight })
+    ukur()
+    const pengamat = new ResizeObserver(ukur)
+    pengamat.observe(el)
+    return () => pengamat.disconnect()
+  }, [])
+
+  // Ikon chat dipindah ke bawah: kompas naik ke pojok kanan atas
+  useEffect(() => {
+    const baca = () => setSlotChat(bacaSlotChat())
+    window.addEventListener(EVENT_SLOT_CHAT, baca)
+    return () => window.removeEventListener(EVENT_SLOT_CHAT, baca)
+  }, [])
+
+  // Live location baru menyala lagi: peta kembali mengikuti motor
+  useEffect(() => {
+    if (posisiSayaValid) setIkut(true)
+  }, [posisiSayaValid])
+
+  // Mode ARAH dekat penumpang: kembali ke UTARA, lalu pulih setelah menjauh. Hanya berlaku kalau lokasi Fajri ada,
+  // dan tidak membanting mode yang baru saja dipilih ojek saat sudah di dekat Fajri.
+  useEffect(() => {
+    if (!posisiSayaMarker || !posisiPenumpangMarker) return
+    const jarak = L.latLng(posisiSayaMarker).distanceTo(posisiPenumpangMarker)
+    if (jarak > JARAK_JAUH_METER) {
+      sudahJauhRef.current = true
+      if (modeAsalRef.current) {
+        setMode(modeAsalRef.current)
+        modeAsalRef.current = null
+      }
+    } else if (jarak < JARAK_DEKAT_METER && sudahJauhRef.current && mode === 'arah') {
+      sudahJauhRef.current = false
+      modeAsalRef.current = 'arah'
+      setMode('utara')
+      setIkut(true)
+      tampilkanKabar(t.petaModeDekat)
+    }
+  }, [posisiSayaMarker, posisiPenumpangMarker, mode]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Panah arah gerak di ikon sendiri (mode UTARA, atau mode ARAH saat peta sedang digeser). Sudutnya dibuat terus
+  // bertambah supaya melewati 360 derajat tidak memutar panah satu putaran penuh.
+  useEffect(() => {
+    const el = bubbleSaya.marker?.getElement()?.querySelector('[data-arah]')
+    if (!el) return
+    if (arahMotor == null || (mode === 'arah' && ikut)) {
+      el.style.opacity = '0'
+      return
+    }
+    const lama = arahTampilRef.current
+    const baru = lama == null ? arahMotor : lama + (((arahMotor - lama) + 540) % 360) - 180
+    arahTampilRef.current = baru
+    el.style.transform = `rotate(${baru}deg)`
+    el.style.opacity = '1'
+  }, [arahMotor, mode, ikut, ikonSaya, bubbleSaya.marker, posisiSayaValid])
+
+  // Peta disentuh saat mode ARAH dan sedang ikut: langsung lurus ke utara supaya bisa digeser dengan benar.
+  // Ketukan di marker, popup, atau tombol tidak dihitung.
+  function saatSentuhPeta(e) {
+    if (mode !== 'arah' || !ikut) return
+    if (e.target.closest?.('.leaflet-marker-icon, .leaflet-popup, button')) return
+    kendaliRef.current?.lurus()
+    setIkut(false)
+  }
+  const kotakPutar = isiPenuh && mode === 'arah' && ukuran.w > 0
+  const sisiPutar = kotakPutar ? Math.ceil(Math.hypot(ukuran.w, ukuran.h)) : 0
+  const gayaPutar = kotakPutar
+    ? { position: 'absolute', left: '50%', top: '50%', width: sisiPutar, height: sisiPutar, marginLeft: -sisiPutar / 2, marginTop: -sisiPutar / 2 }
+    : { position: 'absolute', inset: 0 }
   const markerKampusRef = useRef(null)
 
   // Teks & foto sama-sama diturunkan langsung dari pesan (bukan state terpisah)
@@ -192,7 +308,8 @@ export default function PetaLokasiPenumpang({
   const suaraBubbleSaya = pesanSaya?.suara ?? ''
 
   return (
-    <div ref={wrapRef} className="peta-embed" style={isiPenuh ? s.wrapPolos : s.wrap}>
+    <div ref={wrapRef} className="peta-embed" style={isiPenuh ? s.wrapPolos : s.wrap} onPointerDownCapture={saatSentuhPeta}>
+      <div ref={putarRef} style={gayaPutar}>
       <MapContainer
         ref={mapRef}
         center={pusat}
@@ -209,10 +326,22 @@ export default function PetaLokasiPenumpang({
       >
         <SimpanPosisiPeta />
         <TandaiGeserUser />
+        {isiPenuh && (
+          <ArahPeta
+            posisi={posisiSayaMarker}
+            arah={arahMotor}
+            mode={mode}
+            ikut={ikut}
+            onLepasIkut={() => setIkut(false)}
+            kendaliRef={kendaliRef}
+            putarRef={putarRef}
+            jarumRef={jarumRef}
+          />
+        )}
         <PusatkanKeSaya sinyal={sinyalLive} posisi={posisiSayaMarker} />
         <PantauUkuran />
-        {isiPenuh && posisiPenumpangMarker && <PenunjukKarakter posisi={posisiPenumpangMarker} ikon={{ file: ikonFajri, w: 24, h: 24 }} label={isDemo ? t.ariaKembaliLokasiPassenger : t.ariaKembaliLokasiFajri} bawah={bawahTertutup} />}
-        {isiPenuh && posisiSayaMarker && <PenunjukKarakter posisi={posisiSayaMarker} ikon={{ file: ikonAhyan, w: 24, h: 24 }} label={t.ariaKembaliKarakterSaya} bawah={bawahTertutup} />}
+        {isiPenuh && mode !== 'arah' && posisiPenumpangMarker && <PenunjukKarakter posisi={posisiPenumpangMarker} ikon={{ file: ikonFajri, w: 24, h: 24 }} label={isDemo ? t.ariaKembaliLokasiPassenger : t.ariaKembaliLokasiFajri} bawah={bawahTertutup} />}
+        {isiPenuh && mode !== 'arah' && posisiSayaMarker && <PenunjukKarakter posisi={posisiSayaMarker} ikon={{ file: ikonAhyan, w: 24, h: 24 }} label={t.ariaKembaliKarakterSaya} bawah={bawahTertutup} />}
 
         <TileLayer
           maxNativeZoom={22}
@@ -313,6 +442,20 @@ export default function PetaLokasiPenumpang({
           </Popup>
         </Marker>
       </MapContainer>
+      </div>
+
+      {isiPenuh && posisiSayaValid && (
+        <TombolArahPeta
+          mode={mode}
+          ikut={ikut}
+          onGantiMode={gantiMode}
+          onPusatkan={() => setIkut(true)}
+          jarumRef={jarumRef}
+          kabar={kabar}
+          atas={slotChat === 'kanan-atas' ? 70 : 14}
+          t={t}
+        />
+      )}
 
       {/* Label status di peta (No requests yet / lokasi live) sengaja tidak ditampilkan dulu */}
     </div>
