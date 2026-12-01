@@ -566,6 +566,7 @@ export const playPesanTerkirim = () => mainkanDuaSuara('pesan', 'playPesanTerkir
 export const playBatalDipencet = () => mainkanSuaraAiSaja('batal', 'playBatalDipencet')
 
 const PETA_FUNGSI_SUARA = {
+  playMaintenanceMasuk,
   playSpiderSound,
   playNotifSelesai,
   playChatSound,
@@ -824,6 +825,26 @@ export function playGoBuka() {
   if (!ctx) return
   nadaPendek(ctx, 'square', 520, 780, 0.07, 0.07, 0)
   nadaPendek(ctx, 'triangle', 780, 1170, 0.1, 0.1, 0.07)
+}
+
+// Layar maintenance: tiga nada turun saat pemberitahuannya muncul. Kalau audio masih "tidur" (demo dibuka ulang tanpa
+// sentuhan), diputar pada sentuhan pertama.
+export function playMaintenanceMasuk() {
+  if (!efekBoleh()) return
+  const ctx = getAudioCtx()
+  if (ctx.state !== 'running') {
+    antrikanSuara('playMaintenanceMasuk')
+    ctx.resume?.()
+    return
+  }
+  ;[988, 784, 587].forEach((f, i) => nadaPendek(ctx, 'triangle', f, f, i === 2 ? 0.45 : 0.15, 0.3, i * 0.13))
+}
+
+// Potongan logo terpasang kembali: tiga tik pelan
+export function playMaintenancePasang() {
+  const ctx = ctxSiapEfek()
+  if (!ctx) return
+  ;[0, 0.11, 0.22].forEach((t) => nadaPendek(ctx, 'triangle', 990, 990, 0.07, 0.14, t))
 }
 
 export function playGoTutup() {

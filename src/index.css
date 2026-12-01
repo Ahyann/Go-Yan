@@ -869,6 +869,16 @@ button:disabled[aria-label="◀"], button:disabled[aria-label="▶"] { opacity: 
    animasi, padahal tombolnya sedang menghilang. */
 .login-keluar .login-masuk-btn { animation: none !important; }
 
+/* Layar maintenance: lanjutan layar welcome demo. Latar pekat menutup app, lalu bar kotak yang terus berulang. */
+.td-mt-latar { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, #0a4260, #022235 75%); animation: login-muncul 0.35s ease-out both; }
+.td-lapis { transition: opacity 0.22s ease; }
+.td-lapis.td-mt-tutup { opacity: 0; pointer-events: none; }
+.td-mt-isi { animation: login-muncul 0.35s ease 0.45s backwards; }
+.td-mt-bar { display: flex; gap: 4px; }
+.td-mt-bar i { width: 14px; height: 16px; background: rgba(94, 208, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(94, 208, 255, 0.4); animation: td-mt-isi 3s steps(1) infinite; }
+@keyframes td-mt-isi { 0% { background: #5ED0FF; } 85%, 100% { background: rgba(94, 208, 255, 0.16); } }
+@media (prefers-reduced-motion: reduce) { .td-mt-bar i { animation: none; background: #5ED0FF; } }
+
 /* loading tiga titik kotak melompat di bawah tulisan welcome demo */
 .td-titik { display: flex; justify-content: center; gap: 6px; margin-top: 20px; height: 14px; align-items: flex-end; }
 .td-titik i { width: 6px; height: 6px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.9); animation: td-lompat 0.9s ease-in-out infinite; }

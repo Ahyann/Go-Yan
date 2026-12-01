@@ -8,7 +8,8 @@ import { playGoBuka, playPesananBatal } from '../lib/sound'
 import { getar, POLA_GETAR } from '../lib/getar'
 import SpideyMenunggu from '../components/SpideyMenunggu.jsx'
 import LogoLabaSentuh from '../components/LogoLabaSentuh.jsx'
-import { mulaiTransisiDemo, selesaiTransisiDemo } from '../lib/transisiDemo'
+import { mulaiTransisiDemo, selesaiTransisiDemo, tampilkanMaintenance } from '../lib/transisiDemo'
+import { bacaMaintenance, perangkatPemilik } from '../lib/maintenance'
 
 // Blokir login setelah salah password berkali-kali. Disimpan di localStorage supaya refresh halaman tidak membuka blokir.
 // Setelah blokir pertama (5 kali salah), SETIAP salah lagi langsung memblokir dengan waktu yang makin lama.
@@ -178,9 +179,21 @@ export default function LoginPage() {
     // 0,15 dtk: isi halaman menghilang dan logo terbang ke tengah (0,7 dtk, memantul seperti pegas). 0,9 dtk: layar welcome (TransisiDemo, di
     // tingkat App) mengambil alih dengan logo di posisi yang sama, dan login demo dimulai di baliknya. Begitu app demo
     // siap, layar welcome berubah dari buram ke bening memperlihatkan app.
+    // status maintenance ditanyakan sejak tombol ditekan, jadi biasanya sudah ada jawabannya saat logo mendarat
+    const cekMaintenance = perangkatPemilik() ? Promise.resolve(false) : bacaMaintenance()
     setTimeout(() => setTransisi({ peran, tahap: 'terbang' }), 150)
-    setTimeout(() => {
+    setTimeout(async () => {
       mulaiTransisiDemo(peran)
+      const mendarat = Date.now()
+      if ((await cekMaintenance) === true) {
+        // layar welcome dibiarkan tampil sebentar dulu, baru berlanjut ke maintenance; demo tidak dimasuki
+        await new Promise((lanjut) => setTimeout(lanjut, Math.max(0, 1200 - (Date.now() - mendarat))))
+        tampilkanMaintenance(() => {
+          setTransisi(null)
+          setDemoLoading('')
+        })
+        return
+      }
       handleDemo(peran, jalankan)
     }, 900)
   }

@@ -17,6 +17,13 @@ export function mulaiTransisiDemo(peran, minMs = 0) {
   kabari()
 }
 
+// Layar welcome berlanjut jadi layar maintenance (tidak masuk ke app). `kembali` dijalankan saat tombol Kembali ditekan.
+export function tampilkanMaintenance(kembali) {
+  if (keadaan?.maintenance) return
+  keadaan = { ...keadaan, mulai: keadaan?.mulai || Date.now(), maintenance: true, kembali }
+  kabari()
+}
+
 export function selesaiTransisiDemo() {
   keadaan = null
   kabari()

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import { LanguageProvider } from './context/LanguageContext.jsx'
 import { usePermintaanAktif } from './lib/usePermintaanAktif'
@@ -9,6 +9,8 @@ import { usePresence } from './lib/usePresence'
 import { usePesananSelesai } from './lib/usePesananSelesai'
 import LoginPage from './pages/LoginPage.jsx'
 import TransisiDemo from './components/TransisiDemo.jsx'
+import { tampilkanMaintenance } from './lib/transisiDemo'
+import { bacaMaintenance, perangkatPemilik, tandaiPerangkatPemilik } from './lib/maintenance'
 import { ROLE, TARIF_PER_RIDE, STATUS_BAYAR, STATUS_PERMINTAAN } from './lib/constants'
 import { kosongkanRiwayatChat } from './lib/useRiwayatChat'
 
@@ -72,6 +74,35 @@ function AppIsi() {
     return () => document.removeEventListener('visibilitychange', segarkan)
   }, [user, role, isDemo])
 
+  // Perangkat yang dipakai login akun ojek ditandai sebagai milik pemilik: demo tetap bisa dibuka saat maintenance.
+  useEffect(() => {
+    if (user && !isDemo && role === ROLE.OJEK) tandaiPerangkatPemilik()
+  }, [user, role, isDemo])
+
+  // Demo yang sudah terbuka (atau dibuka ulang) diperiksa juga: pengunjung melihat layar maintenance, perangkat pemilik
+  // hanya diberi label pengingat.
+  const [labelMaintenance, setLabelMaintenance] = useState(false)
+  const refLogout = useRef(logout)
+  refLogout.current = logout
+  useEffect(() => {
+    setLabelMaintenance(false)
+    if (!user || !isDemo) return undefined
+    let batal = false
+    async function periksa() {
+      if (document.visibilityState !== 'visible') return
+      const nyala = await bacaMaintenance()
+      if (batal || nyala === null) return
+      if (perangkatPemilik()) setLabelMaintenance(nyala)
+      else if (nyala) tampilkanMaintenance(() => refLogout.current())
+    }
+    periksa()
+    document.addEventListener('visibilitychange', periksa)
+    return () => {
+      batal = true
+      document.removeEventListener('visibilitychange', periksa)
+    }
+  }, [user, isDemo])
+
   // Slide selesai: perjalanan ditutup dan penumpang diberi tahu. Catatan riwayat baru dibuat saat ojek menekan OK
   // di kartu MISSION COMPLETE (catatRiwayatSelesai), jadi info perjalanan dikembalikan untuk disimpan sementara.
   async function selesaikanRide() {
@@ -121,6 +152,7 @@ function AppIsi() {
 
   return (
     <Suspense fallback={<LoadingScreen />}>
+      {labelMaintenance && <div style={s.labelMaintenance} role="status">MAINTENANCE ON</div>}
       {role === ROLE.OJEK ? (
         <OjekView
           permintaan={permintaan}
@@ -181,6 +213,22 @@ function LoadingScreen() {
 }
 
 const s = {
+  // pengingat untuk pemilik: mode maintenance masih nyala
+  labelMaintenance: {
+    position: 'fixed',
+    top: 'calc(var(--safe-top, 0px) + 4px)',
+    right: 'max(14px, calc((100vw - 430px) / 2 + 14px))',
+    zIndex: 8000,
+    pointerEvents: 'none',
+    whiteSpace: 'nowrap',
+    background: '#FFD23F',
+    color: '#111',
+    fontFamily: 'var(--font-data)',
+    fontSize: 8,
+    fontWeight: 700,
+    letterSpacing: '0.04em',
+    padding: '3px 6px',
+  },
   loading: {
     minHeight: 'var(--app-height, 100dvh)',
     display: 'flex',

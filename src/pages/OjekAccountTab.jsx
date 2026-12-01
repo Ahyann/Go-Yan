@@ -9,6 +9,7 @@ import { useWarnaGlow } from '../lib/useWarnaGlow'
 import ProfilAkun from '../components/ProfilAkun.jsx'
 import TombolPindahPeran from '../components/TombolPindahPeran.jsx'
 import TombolLogout from '../components/TombolLogout.jsx'
+import TombolMaintenance from '../components/TombolMaintenance.jsx'
 
 const PILIHAN_IKON = ['spidericon.png', 'preset_biru.png', 'preset_merah.png', 'preset_hijau.png']
 
@@ -51,6 +52,8 @@ export default function OjekAccountTab() {
       />
 
       <PengaturanSuara />
+
+      {!isDemo && <TombolMaintenance />}
 
       <TombolPindahPeran />
 
