@@ -2,14 +2,34 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { GAMBAR, KOLOM } from './SplashLabaLaba.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
-import { useTransisiDemo, selesaiTransisiDemo } from '../lib/transisiDemo'
-import { playMaintenanceMasuk, playMaintenancePasang } from '../lib/sound'
+import { useTransisiDemo, selesaiTransisiDemo, tandaiPulang } from '../lib/transisiDemo'
+import { playMaintenanceMasuk, playMaintenanceBar, playMaintenancePulang } from '../lib/sound'
 
 const BARIS = GAMBAR.length
 const LAMA_FOKUS = 650 // kaca dari buram ke bening
 const TINGGI_PESAN = 270 // ruang di bawah layar maintenance untuk bar, tulisan, dan tombol
 const SIKLUS_PASANG = 3000 // lama satu putaran potongan logo copot lalu terpasang lagi
-const LAMA_TUTUP = 220
+// bar kotak layar maintenance (detik); satu putaran sama dengan lama animasinya di index.css
+const BAR_MULAI = 0.9 // sesudah bunyi pembuka selesai
+const BAR_PUTARAN = 3
+const BAR_JEDA = 0.18
+const BAR_BERBUNYI = 3 // bunyinya hanya di tiga putaran pertama, supaya tidak mengganggu kalau layarnya dibiarkan terbuka
+const LAMA_TUTUP = 220 // memudar biasa, dipakai kalau logo di halaman login tidak ada
+const LAMA_RAPAT = 260 // potongan merapat dan berkilat sebelum logo terbang pulang
+const LAMA_PULANG = 650
+
+const tunggu = (ms) => new Promise((lanjut) => setTimeout(lanjut, ms))
+
+// Kotak logo di halaman login, ditunggu sampai selesai digambar (halaman login bisa baru dipasang lagi sesudah keluar
+// dari demo). null kalau tidak muncul, misalnya di layar yang terlalu pendek.
+async function cariLogoLogin() {
+  for (let coba = 0; coba < 30; coba++) {
+    await tunggu(50)
+    const logo = document.querySelector('.login-logo-wadah [role="img"]')
+    if (logo?.getBoundingClientRect().width) return logo
+  }
+  return null
+}
 
 // ukuran dan posisi logo, sama persis dengan logo yang baru terbang dari halaman login
 function ukurLogo() {
@@ -33,6 +53,8 @@ export default function TransisiDemo() {
   const { t } = useLanguage()
   const [fokus, setFokus] = useState(false)
   const [menutup, setMenutup] = useState(false)
+  // 'rapat' = tulisan turun dan potongan merapat, 'terbang' = logo pulang dan latar memudar
+  const [tahapPulang, setTahapPulang] = useState(null)
   const maintenance = Boolean(transisi?.maintenance)
 
   const kotak = useMemo(() => {
@@ -48,6 +70,7 @@ export default function TransisiDemo() {
   useEffect(() => {
     setFokus(false)
     setMenutup(false)
+    setTahapPulang(null)
   }, [transisi])
 
   // gelombang cahaya saat logo "mendarat": dari tengah logo menyebar ke seluruh kotak (sama seperti saat logo disentuh)
@@ -75,6 +98,7 @@ export default function TransisiDemo() {
 
   // Maintenance: logo naik dan mengecil, lalu potongannya copot dan terpasang lagi terus-menerus
   const refLogo = useRef(null)
+  const refGerak = useRef({ potongan: [], hentikanBunyi: () => {} })
   useEffect(() => {
     if (!maintenance) return undefined
     playMaintenanceMasuk()
@@ -84,7 +108,8 @@ export default function TransisiDemo() {
     const skala = Math.min(0.74, (ruang * 0.78) / (BARIS * sk))
     const geser = ruang / 2 + 16 - (atas + (BARIS * sk) / 2)
     const animasi = []
-    const gerakkan = (n, kunci, opsi) => { if (n) animasi.push(n.animate(kunci, opsi)) }
+    const potongan = []
+    const gerakkan = (n, kunci, opsi, wadah = animasi) => { if (n) wadah.push(n.animate(kunci, opsi)) }
     gerakkan(refLogo.current, [{ transform: 'none' }, { transform: `translateY(${geser}px) scale(${skala})` }], { duration: diam ? 1 : 500, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'forwards' })
     const satuan = sk / 15
     kotak.forEach((k, i) => {
@@ -101,13 +126,13 @@ export default function TransisiDemo() {
         { transform: lepas, offset: 0.6 },
         { transform: 'none', background: '#FFFFFF', offset: 0.85 },
         { transform: 'none', background: '#5ED0FF', offset: 1 },
-      ], { duration: SIKLUS_PASANG, delay: 500 + (i % 48) * 45, iterations: Infinity, easing: 'ease-in-out' })
+      ], { duration: SIKLUS_PASANG, delay: 500 + (i % 48) * 45, iterations: Infinity, easing: 'ease-in-out' }, potongan)
     })
-    // bunyi "terpasang" hanya di tiga putaran pertama, supaya tidak mengganggu kalau layarnya dibiarkan terbuka
-    const timer = diam ? [] : [1, 2, 3].map((n) => setTimeout(playMaintenancePasang, 500 + n * SIKLUS_PASANG))
+    const hentikanBunyi = diam ? () => {} : playMaintenanceBar(BAR_MULAI, BAR_PUTARAN, BAR_JEDA, BAR_BERBUNYI)
+    refGerak.current = { potongan, hentikanBunyi }
     return () => {
-      animasi.forEach((a) => a.cancel())
-      timer.forEach(clearTimeout)
+      animasi.concat(potongan).forEach((a) => a.cancel())
+      hentikanBunyi()
     }
   }, [maintenance, kotak])
 
@@ -129,13 +154,50 @@ export default function TransisiDemo() {
     return () => clearTimeout(id)
   }, [fokus])
 
+  // Kebalikan animasi masuk: potongan merapat, tulisan turun, lalu logo terbang balik ke tempatnya di halaman login.
   async function kembali() {
-    if (menutup) return
-    setMenutup(true)
-    await new Promise((lanjut) => setTimeout(lanjut, LAMA_TUTUP))
+    if (tahapPulang || menutup) return
+    const diam = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    tandaiPulang()
+    setTahapPulang('rapat')
+    playMaintenancePulang()
+    refGerak.current.hentikanBunyi()
+    refGerak.current.potongan.forEach((a) => a.cancel())
+    if (!diam) {
+      refKotak.current.forEach((n) => n?.animate([{ background: '#FFFFFF', transform: 'scale(1.18)' }, { background: '#5ED0FF', transform: 'none' }], { duration: LAMA_RAPAT, easing: 'ease-out' }))
+    }
+    let tempatLogin = null
     try {
-      await transisi.kembali?.()
+      await Promise.all([transisi.kembali?.(), tunggu(diam ? 0 : LAMA_RAPAT)])
+      const logoLogin = diam ? null : await cariLogoLogin()
+      const logo = refLogo.current
+      if (!logoLogin || !logo) {
+        setMenutup(true)
+        await tunggu(LAMA_TUTUP)
+        return
+      }
+      // logo di halaman login disembunyikan selama logo ini terbang, supaya tidak tampak dua
+      tempatLogin = logoLogin.parentElement
+      tempatLogin.style.visibility = 'hidden'
+      setTahapPulang('terbang')
+      const tujuan = logoLogin.getBoundingClientRect()
+      const lapis = logo.parentElement.getBoundingClientRect()
+      const geserX = tujuan.left + tujuan.width / 2 - (lapis.left + logo.offsetLeft + logo.offsetWidth / 2)
+      const geserY = tujuan.top + tujuan.height / 2 - (lapis.top + logo.offsetTop + logo.offsetHeight / 2)
+      refKotak.current.forEach((n) => n?.animate([{ opacity: 1 }, { opacity: 0.35 }], { duration: 350, delay: 300, fill: 'forwards' }))
+      const terbang = logo.animate(
+        [
+          { transform: getComputedStyle(logo).transform },
+          { transform: `translate(${geserX}px, ${geserY}px) scale(${tujuan.width / logo.offsetWidth})` },
+        ],
+        { duration: LAMA_PULANG, easing: 'cubic-bezier(0.34, 1.45, 0.64, 1)', fill: 'forwards' },
+      )
+      // batas waktu: kalau animasinya tertahan (app di belakang), layar ini tetap dilepas
+      await Promise.race([terbang.finished, tunggu(LAMA_PULANG + 300)])
+    } catch (err) {
+      console.error('Gagal kembali dari layar maintenance:', err)
     } finally {
+      if (tempatLogin) tempatLogin.style.visibility = ''
       selesaiTransisiDemo()
     }
   }
@@ -149,7 +211,7 @@ export default function TransisiDemo() {
 
   return (
     <div
-      className={`td-lapis${fokus ? ' td-fokus' : ''}${menutup ? ' td-mt-tutup' : ''}`}
+      className={`td-lapis${fokus ? ' td-fokus' : ''}${menutup ? ' td-mt-tutup' : ''}${tahapPulang ? ' td-mt-pulang' : ''}${tahapPulang === 'terbang' ? ' td-mt-terbang' : ''}`}
       role={maintenance ? 'alertdialog' : 'status'}
       aria-label={maintenance ? t.maintenanceJudul : undefined}
       data-popup={maintenance ? '' : undefined}
@@ -164,7 +226,7 @@ export default function TransisiDemo() {
       {maintenance ? (
         <div className="td-mt-isi" style={s.pesan}>
           <div className="td-mt-bar" aria-hidden="true">
-            {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ animationDelay: `${i * 0.18}s` }} />)}
+            {Array.from({ length: 12 }, (_, i) => <i key={i} style={{ animationDelay: `${BAR_MULAI + i * BAR_JEDA}s` }} />)}
           </div>
           <div style={s.judulMt}>{t.maintenanceJudul}</div>
           <div style={s.isiMt}>{t.maintenancePesan}</div>

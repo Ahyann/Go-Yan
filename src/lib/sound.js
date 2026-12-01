@@ -840,11 +840,24 @@ export function playMaintenanceMasuk() {
   ;[988, 784, 587].forEach((f, i) => nadaPendek(ctx, 'triangle', f, f, i === 2 ? 0.45 : 0.15, 0.3, i * 0.13))
 }
 
-// Potongan logo terpasang kembali: tiga tik pelan
-export function playMaintenancePasang() {
+// Tombol Kembali di layar maintenance: tiga nada naik mengiringi logo yang terbang pulang
+export function playMaintenancePulang() {
   const ctx = ctxSiapEfek()
   if (!ctx) return
-  ;[0, 0.11, 0.22].forEach((t) => nadaPendek(ctx, 'triangle', 990, 990, 0.07, 0.14, t))
+  ;[587, 784, 988].forEach((f, i) => nadaPendek(ctx, 'triangle', f, f, i === 2 ? 0.35 : 0.13, 0.25, 0.08 + i * 0.1))
+}
+
+// Tik halus saat kotak bar ke-1, 4, 7, dan 10 menyala. Semuanya dijadwalkan sekaligus di jam audio supaya pas dengan
+// animasi bar. Mengembalikan fungsi untuk menghentikannya.
+export function playMaintenanceBar(mulai, putaran, jeda, kali) {
+  const ctx = ctxSiapEfek()
+  if (!ctx) return () => {}
+  const keluar = ctx.createGain()
+  keluar.connect(ctx.destination)
+  for (let n = 0; n < kali; n++) {
+    ;[0, 3, 6, 9].forEach((kotak) => nadaPendek(ctx, 'triangle', 1175, 1175, 0.045, 0.14, mulai + n * putaran + kotak * jeda, keluar))
+  }
+  return () => keluar.disconnect()
 }
 
 export function playGoTutup() {

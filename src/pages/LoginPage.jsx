@@ -8,7 +8,7 @@ import { playGoBuka, playPesananBatal } from '../lib/sound'
 import { getar, POLA_GETAR } from '../lib/getar'
 import SpideyMenunggu from '../components/SpideyMenunggu.jsx'
 import LogoLabaSentuh from '../components/LogoLabaSentuh.jsx'
-import { mulaiTransisiDemo, selesaiTransisiDemo, tampilkanMaintenance } from '../lib/transisiDemo'
+import { mulaiTransisiDemo, selesaiTransisiDemo, tampilkanMaintenance, sedangPulang } from '../lib/transisiDemo'
 import { bacaMaintenance, perangkatPemilik } from '../lib/maintenance'
 
 // Blokir login setelah salah password berkali-kali. Disimpan di localStorage supaya refresh halaman tidak membuka blokir.
@@ -171,6 +171,8 @@ export default function LoginPage() {
   // Alur masuk demo: 'terbang' (isi halaman menghilang, logo meluncur ke tengah dan membesar), lalu 'welcome'
   // (layar penuh bergaya layar menunggu ojek), baru setelah itu benar-benar login ke akun demo.
   const [transisi, setTransisi] = useState(null)
+  // kembali dari layar maintenance: halaman ini tampil dengan animasi singkat, bukan animasi TV menyala dari awal
+  const [pulang, setPulang] = useState(sedangPulang)
   function pilihDemo(peran, jalankan) {
     if (demoLoading || transisi) return
     getar(8)
@@ -189,6 +191,7 @@ export default function LoginPage() {
         // layar welcome dibiarkan tampil sebentar dulu, baru berlanjut ke maintenance; demo tidak dimasuki
         await new Promise((lanjut) => setTimeout(lanjut, Math.max(0, 1200 - (Date.now() - mendarat))))
         tampilkanMaintenance(() => {
+          setPulang(true)
           setTransisi(null)
           setDemoLoading('')
         })
@@ -239,7 +242,7 @@ export default function LoginPage() {
     {/* Latar CRT sengaja di luar <main>: selama animasi TV menyala <main> punya transform, dan elemen fixed di dalamnya
         jadi terkurung seukuran <main>, sehingga bagian bawah layar HP tampak kosong. */}
     <div className="login-latar-crt" aria-hidden="true" />
-    <main className={`login-tv${transisi ? ' login-keluar' : ''}`} style={s.wrap}>
+    <main className={`login-tv${transisi ? ' login-keluar' : ''}${pulang ? ' login-pulang' : ''}`} style={s.wrap}>
       <div className="login-garis-layar" aria-hidden="true" />
       <PilihBahasa style={s.bahasa} />
 

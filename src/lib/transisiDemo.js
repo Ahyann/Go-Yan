@@ -24,7 +24,18 @@ export function tampilkanMaintenance(kembali) {
   kabari()
 }
 
+// Sedang kembali dari layar maintenance ke halaman login: halaman login memakai animasi masuk yang singkat, supaya
+// isinya sudah tampil saat logo mendarat.
+let pulang = false
+export function tandaiPulang() {
+  pulang = true
+}
+export function sedangPulang() {
+  return pulang
+}
+
 export function selesaiTransisiDemo() {
+  pulang = false
   keadaan = null
   kabari()
 }
