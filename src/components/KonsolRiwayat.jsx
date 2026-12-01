@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { usePesanOjek } from '../lib/usePesanOjek'
 import { playGeserTik, playLunasSemua, playKonsolMati, playTombolKamera, playTombolSuara } from '../lib/sound'
 import { getar } from '../lib/getar'
+import { bandingRiwayat } from '../lib/urutRiwayat'
 
 const KUNCI_UNDO = 'goyan:undo-lunas'
 const BATAS_UNDO = 24 * 60 * 60 * 1000
@@ -149,7 +150,7 @@ export default function KonsolRiwayat({ riwayat, onEditRiwayat, hanyaBelum, onHa
   }
 
   function teksRekap() {
-    const baris = belum.map((r) => `- ${r.tanggal} ${r.jam || ''} ${r.aksi || ''} ${formatRupiah(r.tarif)}`.replace(/\s+/g, ' '))
+    const baris = [...belum].sort(bandingRiwayat).map((r) => `- ${r.tanggal} ${r.jam || ''} ${r.aksi || ''} ${formatRupiah(r.tarif)}`.replace(/\s+/g, ' '))
     return `${x.rekapJudul}: ${belum.length} trip, ${formatRupiah(total)}\n${baris.join('\n')}`
   }
 

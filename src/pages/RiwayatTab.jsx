@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useHitungNaik } from '../lib/useHitungNaik'
 import MonthPickerPopup from '../components/MonthPickerPopup.jsx'
+import { bandingRiwayat } from '../lib/urutRiwayat'
 
 // Paling banyak segini kotak yang digambar di panel tagihan, sisanya ditulis "+N".
 const MAKS_KOTAK = 20
@@ -22,11 +23,7 @@ export default function RiwayatTab({ riwayat }) {
       const [tahun, bulan] = r.tanggal.split('-').map(Number)
       return bulan - 1 === bulanAktif && tahun === tahunAktif
     })
-    .sort((a, b) => {
-      if (a.tanggal !== b.tanggal) return b.tanggal.localeCompare(a.tanggal)
-      if (a.aksi !== b.aksi) return a.aksi === 'antar' ? -1 : 1
-      return 0
-    })
+    .sort(bandingRiwayat)
 
   const belumBayar = riwayat.filter((r) => r.statusBayar === STATUS_BAYAR.BELUM)
   const totalBelumBayar = belumBayar.reduce((jumlah, r) => jumlah + r.tarif, 0)

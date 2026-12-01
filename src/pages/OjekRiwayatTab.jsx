@@ -7,6 +7,7 @@ import EditRiwayatPopup from '../components/EditRiwayatPopup.jsx'
 import SwipeableItem from '../components/SwipeableItem.jsx'
 import RiwayatBensin from '../components/RiwayatBensin.jsx'
 import { playGeserTik } from '../lib/sound'
+import { bandingRiwayat } from '../lib/urutRiwayat'
 
 export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat, onEditRiwayat, hanyaBelum = false }) {
   const { t } = useLanguage()
@@ -29,11 +30,7 @@ export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat,
       return bulan - 1 === bulanAktif && tahun === tahunAktif
     })
     .filter((r) => !hanyaBelum || r.statusBayar === STATUS_BAYAR.BELUM) // tombol BELUM di konsol bawah
-    .sort((a, b) => {
-      if (a.tanggal !== b.tanggal) return b.tanggal.localeCompare(a.tanggal)
-      if (a.aksi !== b.aksi) return a.aksi === 'antar' ? -1 : 1
-      return 0
-    })
+    .sort(bandingRiwayat)
 
   const belumBayar = riwayat.filter((r) => r.statusBayar === STATUS_BAYAR.BELUM)
   const totalBelumBayar = belumBayar.reduce((jumlah, r) => jumlah + r.tarif, 0)
