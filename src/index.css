@@ -75,6 +75,16 @@ body {
 .tekan { transition: transform 0.08s ease-out; }
 .tekan:active { transform: translateY(3px) scale(0.96); }
 
+/* Pilihan status perjalanan di konsol ojek: layar mati jadi garis putih seperti TV tabung, lalu menyala */
+@keyframes status-tv {
+  0% { transform: scaleY(0.02) scaleX(0); filter: brightness(3); }
+  35% { transform: scaleY(0.02) scaleX(1); filter: brightness(3); }
+  70% { transform: scaleY(1); filter: brightness(1.6); }
+  100% { transform: none; filter: none; }
+}
+.status-tv { animation: status-tv 0.38s steps(8) both; }
+@media (prefers-reduced-motion: reduce) { .status-tv { animation: none; } }
+
 /* Isi halaman naik satu per satu. Urutannya dari --i. */
 @keyframes naik-masuk {
   from { opacity: 0; transform: translateY(14px); }
@@ -590,6 +600,8 @@ button {
 }
 /* Label kecil di atas layar (STATUS, NEW MISSION, dst.) tidak ikut glitch berkala */
 .glitch-berkala > :not(.label-konsol) { animation: glitch-berkala 0.45s steps(1) 1; }
+/* Kotak pilihan status tidak ikut glitch: clip-path glitch memotong area ketuk, jadi ketukan bisa meleset */
+.glitch-berkala > .status-tv { animation: none; }
 @media (prefers-reduced-motion: reduce) { .glitch-berkala > * { animation: none; } }
 
 /* Jam konsol ojek: titik dua berkedip tiap detik */

@@ -3,6 +3,7 @@ import { doc, onSnapshot, setDoc, updateDoc, deleteDoc } from 'firebase/firestor
 import { ref as rtdbRef, remove as rtdbRemove } from 'firebase/database'
 import { db, rtdb } from './firebase'
 import { STATUS_PERMINTAAN } from './constants'
+import { STATUS_OJEK_AWAL } from './statusOjek'
 import { kirimNotifikasi } from './notifikasi'
 import { firestoreId, rtdbPath } from './demoPath'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -106,7 +107,7 @@ export function usePermintaanAktif() {
   }
 
   async function terima() {
-    await updateDoc(REF, { status: STATUS_PERMINTAAN.DITERIMA })
+    await updateDoc(REF, { status: STATUS_PERMINTAAN.DITERIMA, statusOjek: STATUS_OJEK_AWAL, statusOjekPada: Date.now() })
     if (permintaan && !isDemo) {
       kirimNotifikasi(
         'penumpang',
@@ -115,6 +116,11 @@ export function usePermintaanAktif() {
         'diterima'
       )
     }
+  }
+
+  // Status perjalanan yang dipilih ojek di konsol (menuju, menunggu, mengantar, ...), dibaca Fajri di kartunya
+  async function ubahStatusOjek(statusOjek) {
+    await updateDoc(REF, { statusOjek, statusOjekPada: Date.now() })
   }
 
   async function tolak() {
@@ -131,5 +137,5 @@ export function usePermintaanAktif() {
     await bersihkanSemuaPesan(isDemo)
   }
 
-  return { permintaan, kirimGo, terima, tolak, selesai, batal }
+  return { permintaan, kirimGo, terima, tolak, selesai, batal, ubahStatusOjek }
 }

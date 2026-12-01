@@ -23,6 +23,14 @@ import BubblePesan, { geserPopupCermin, geserPopupFoto, geserPopupTeksCermin } f
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import MarkerRumah from './MarkerRumah.jsx'
+import { IkonStatus } from './PilihStatusOjek.jsx'
+import { ambilStatusOjek } from '../lib/statusOjek'
+
+// Kalimat status untuk Fajri. Akun demo menyebut "Driver", bukan nama asli.
+function teksStatusUntukFajri(status, lang, isDemo) {
+  const teks = status.fajri[lang] || status.fajri.en
+  return isDemo ? teks.replace('Ahyan', 'Driver') : teks
+}
 
 const PUSAT_DEFAULT = [-6.2088, 106.8456]
 const KEY_PETA_TERAKHIR = 'go-yan-peta-terakhir-penumpang'
@@ -319,7 +327,7 @@ function simpanAnimDitonton(dibuatPada) {
 }
 
 export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef: mapRefLuar, baruDibatalkan = false, sinyalLive = 0, isiKartu = null, sembunyiChat = false }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const [kartuBuka, setKartuBuka] = useState(true)
   // Saat pesanan baru diterima, kartu Spiderman tetap tampil sebentar untuk animasi "diterima"
   // (centang, tulisan berganti, Spiderman tertarik ke atas) sebelum kartu status perjalanan muncul.
@@ -598,6 +606,8 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
     [posisiSayaValid, lokasiSaya?.lat, lokasiSaya?.lng]
   )
   const adaPosisiOjek = posisiValid && permintaan?.status === STATUS_PERMINTAAN.DITERIMA
+  // Status yang dipilih ojek di konsolnya; permintaan tanpa status (belum dipilih) tetap memakai kalimat lama
+  const statusOjek = permintaan?.statusOjek ? ambilStatusOjek(permintaan.statusOjek) : null
   const markerOfficeRef = useRef(null)
   const markerKampusRef = useRef(null)
   const mapRefInternal = useRef(null)
@@ -910,7 +920,13 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
                 <span style={s.stripKiri}>
                   <span style={s.dotHijau} />
                   <img src={`/icons/${ikonAhyan}`} style={s.liveAvatar} alt="" />
-                  <span><TeksMengetik teks={adaPosisiOjek ? t.otwText : t.ahyanUdahTerima} ulangMs={8000} /></span>
+                  <span style={s.teksStatus}><TeksMengetik teks={statusOjek ? teksStatusUntukFajri(statusOjek, lang, isDemo) : adaPosisiOjek ? t.otwText : t.ahyanUdahTerima} ulangMs={8000} /></span>
+                  {statusOjek && (
+                    <span style={{ ...s.lencanaStatus, background: statusOjek.warna, color: statusOjek.teks }}>
+                      <IkonStatus status={statusOjek} ukuran={9} />
+                      {statusOjek.nama[lang] || statusOjek.nama.en}
+                    </span>
+                  )}
                 </span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--glow-blue)" strokeWidth="2.5" strokeLinecap="square" aria-hidden="true" style={{ transform: kartuBuka ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }}>
                   <path d="M6 15l6-6 6 6" />
@@ -1122,6 +1138,9 @@ const s = {
     fontSize: 13.5, fontWeight: 600, textAlign: 'left',
   },
   stripKiri: { display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 },
+  teksStatus: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  // Lencana status perjalanan yang dipilih ojek (warna sesuai status)
+  lencanaStatus: { flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '3px 6px 2px', fontFamily: "'Silkscreen', monospace", fontSize: 8, fontWeight: 400, letterSpacing: '0.04em', textTransform: 'uppercase', whiteSpace: 'nowrap' },
   dotHijau: { width: 8, height: 8, borderRadius: '50%', background: 'var(--signal)', flexShrink: 0 },
   isiLive: { padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 8 },
   detailLive: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text)' },

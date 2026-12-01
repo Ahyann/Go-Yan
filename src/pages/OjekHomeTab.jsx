@@ -18,6 +18,8 @@ import { useSesiFoto, FotoInput, FotoPeta, FotoKonsol, labelSesiFoto } from '../
 import TombolSuara from '../components/TombolSuara.jsx'
 import KartuMisiOjek from '../components/KartuMisiOjek.jsx'
 import SwipeToFinish from '../components/SwipeToFinish.jsx'
+import PilihStatusOjek from '../components/PilihStatusOjek.jsx'
+import { ambilStatusOjek, STATUS_OJEK_AWAL } from '../lib/statusOjek'
 
 const LAMA_KARTU_MASUK = 1600 // ms sampai logo tersusun dan Spiderman selesai turun
 
@@ -25,6 +27,7 @@ export default function OjekHomeTab({ slotKonsol, putaranMasuk = 0,
   permintaan,
   onTerima,
   onTolak,
+  onUbahStatus,
   onSelesai,
   misiSelesai,
   setMisiSelesai,
@@ -48,6 +51,17 @@ export default function OjekHomeTab({ slotKonsol, putaranMasuk = 0,
   // Sesi foto: peta berganti viewfinder dan layar konsol berganti tombol potret selama kamera dipakai
   const sesiFoto = useSesiFoto({ aktif: permintaan?.status === STATUS_PERMINTAAN.DITERIMA, onKirimFoto: kirimFoto })
   const [showMissionSuccess, setShowMissionSuccess] = useState(false)
+  // Pilihan status perjalanan terbuka di dalam layar konsol (label status diketuk)
+  const [pilihStatus, setPilihStatus] = useState(false)
+  const statusOjek = ambilStatusOjek(permintaan?.statusOjek || STATUS_OJEK_AWAL)
+  useEffect(() => {
+    if (!sedangJalan) setPilihStatus(false)
+  }, [sedangJalan])
+  function gantiStatus(id) {
+    setPilihStatus(false)
+    if (id === statusOjek.id) return
+    Promise.resolve(onUbahStatus?.(id)).catch((err) => console.error('Gagal mengubah status:', err))
+  }
 
   // Layar pembuka abu-abu dilewati kalau halaman di-refresh saat ada misi yang menunggu jawaban.
   const [lewatiSplash] = useState(() => {
@@ -226,6 +240,72 @@ export default function OjekHomeTab({ slotKonsol, putaranMasuk = 0,
         {/* Isi layar konsol di bawah (milik OjekView): label keadaan, info misi, dan tombol terima/tolak.
             Dikirim lewat portal supaya konsol tetap satu dan tingginya tidak berubah. */}
         {slotKonsol && createPortal(
+          sedangJalan && permintaan && !sesiFoto.fase && !misiSelesai && !transisiBatal ? (
+          <>
+            {/* Label status perjalanan: diketuk untuk memilih status (menuju, menunggu, mengantar, ...) di dalam layar konsol */}
+            <button
+              type="button"
+              className="label-konsol"
+              onClick={() => setPilihStatus((b) => !b)}
+              aria-expanded={pilihStatus}
+              style={{ ...s.labelMonitor, ...s.labelTombol, ...(pilihStatus ? s.labelPutih : { background: statusOjek.warna, color: statusOjek.teks }) }}
+            >
+              {pilihStatus ? t.pilihStatus : statusOjek.nama[lang] || statusOjek.nama.en}
+              <span aria-hidden="true" style={{ ...s.segitiga, transform: pilihStatus ? 'rotate(180deg)' : 'none' }} />
+            </button>
+            {pilihStatus ? (
+              <PilihStatusOjek aktif={statusOjek.id} lang={lang} onPilih={gantiStatus} />
+            ) : (
+              <>
+                <div style={s.barisJalan}>
+                  <span style={s.infoJalan}>
+                    <span style={s.ikonInfo}>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 7v5l3 2" />
+                      </svg>
+                      {permintaan.waktu}
+                    </span>
+                    <span style={{ ...s.ikonInfo, minWidth: 0 }}>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden="true" style={{ flexShrink: 0 }}>
+                        <path d="M12 2C8 2 5 5 5 9c0 5.5 7 13 7 13s7-7.5 7-13c0-4-3-7-7-7z" />
+                        <circle cx="12" cy="9" r="2.5" />
+                      </svg>
+                      <span style={s.potong}>{permintaan.where}</span>
+                    </span>
+                  </span>
+                  <span style={s.grupAksi}>
+                  <span className="ikon-konsol" style={s.ikonKonsol} onPointerDown={() => playTombolKamera()}>
+                    <button type="button" style={s.tombolKamera} onClick={sesiFoto.mulai} aria-label={t.ariaKirimFoto}>
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
+                        <circle cx="12" cy="13" r="4" />
+                      </svg>
+                    </button>
+                  </span>
+                  <span className="ikon-konsol" style={s.ikonKonsol} onPointerDown={playTombolSuara}><TombolSuara onKirimSuara={kirimSuara} kecil /></span>
+                  <button
+                    className="tekan"
+                    style={{ ...s.tombolLive, ...(lokasiAktif ? s.tombolLiveNyala : null) }}
+                    onClick={lokasiAktif ? berhentiLokasi : mulaiLokasi}
+                    aria-pressed={lokasiAktif}
+                    aria-label={lokasiAktif ? t.ariaMatikanShare : t.ariaNyalakanShare}
+                  >
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden="true">
+                      <path d="M12 2C8 2 5 5 5 9c0 5.5 7 13 7 13s7-7.5 7-13c0-4-3-7-7-7z" />
+                      <circle cx="12" cy="9" r="2.5" />
+                    </svg>
+                    LIVE
+                  </button>
+                  </span>
+                </div>
+                <div style={{ marginTop: 8 }}>
+                  <SwipeToFinish label={t.selesai} onConfirm={handleSelesai} tinggi={32} konsol />
+                </div>
+              </>
+            )}
+          </>
+          ) : (
           <>
             <span className="label-konsol" style={{ ...s.labelMonitor, ...(sesiFoto.fase ? s.labelBiru : misiSelesai && !adaPermintaanMasuk ? (naikLevel && sudahNaik ? s.labelKuning : s.labelHijau) : adaPermintaanMasuk || transisiBatal ? s.labelMerah : s.labelBiru) }}>
               {sesiFoto.fase ? labelSesiFoto(sesiFoto.fase, lang) : misiSelesai && !adaPermintaanMasuk ? (naikLevel && sudahNaik ? 'LEVEL UP!' : t.monitorSelesai) : adaPermintaanMasuk ? t.monitorMisiBaru : transisiBatal ? (transisiBatal === 'tolak' ? t.monitorDitolak : t.monitorDibatalkan) : sedangJalan ? t.monitorBerjalan : sambutBeres ? t.monitorStatus : t.monitorSambut}
@@ -262,61 +342,13 @@ export default function OjekHomeTab({ slotKonsol, putaranMasuk = 0,
               </div>
             ) : transisiBatal ? (
               <div style={{ ...s.baris1, color: '#FF8A94' }}>{transisiBatal === 'tolak' ? t.monitorDitolakInfo : t.monitorDibatalkanInfo}</div>
-            ) : sedangJalan && permintaan ? (
-              <>
-                <div style={s.barisJalan}>
-                  <span style={s.infoJalan}>
-                    <span style={s.ikonInfo}>
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9" />
-                        <path d="M12 7v5l3 2" />
-                      </svg>
-                      {permintaan.waktu}
-                    </span>
-                    <span style={{ ...s.ikonInfo, minWidth: 0 }}>
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden="true" style={{ flexShrink: 0 }}>
-                        <path d="M12 2C8 2 5 5 5 9c0 5.5 7 13 7 13s7-7.5 7-13c0-4-3-7-7-7z" />
-                        <circle cx="12" cy="9" r="2.5" />
-                      </svg>
-                      <span style={s.potong}>{permintaan.where}</span>
-                    </span>
-                  </span>
-                  {/* Kamera, suara, dan LIVE dikelompokkan: bar rekaman suara hanya menutupi kelompok ini, info jam dan tempat tetap terlihat */}
-                  <span style={s.grupAksi}>
-                  <span className="ikon-konsol" style={s.ikonKonsol} onPointerDown={() => playTombolKamera()}>
-                    <button type="button" style={s.tombolKamera} onClick={sesiFoto.mulai} aria-label={t.ariaKirimFoto}>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z" />
-                        <circle cx="12" cy="13" r="4" />
-                      </svg>
-                    </button>
-                  </span>
-                  <span className="ikon-konsol" style={s.ikonKonsol} onPointerDown={playTombolSuara}><TombolSuara onKirimSuara={kirimSuara} kecil /></span>
-                  <button
-                    className="tekan"
-                    style={{ ...s.tombolLive, ...(lokasiAktif ? s.tombolLiveNyala : null) }}
-                    onClick={lokasiAktif ? berhentiLokasi : mulaiLokasi}
-                    aria-pressed={lokasiAktif}
-                    aria-label={lokasiAktif ? t.ariaMatikanShare : t.ariaNyalakanShare}
-                  >
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden="true">
-                      <path d="M12 2C8 2 5 5 5 9c0 5.5 7 13 7 13s7-7.5 7-13c0-4-3-7-7-7z" />
-                      <circle cx="12" cy="9" r="2.5" />
-                    </svg>
-                    LIVE
-                  </button>
-                  </span>
-                </div>
-                <div style={{ marginTop: 8 }}>
-                  <SwipeToFinish label={t.selesai} onConfirm={handleSelesai} tinggi={32} konsol />
-                </div>
-              </>
             ) : (
               <>
                 <JamKonsol bergilir keterangan={t.monitorStandby} totalTrip={totalTrip} totalUang={totalUang} lokasiAktif={lokasiAktif} jadwal={jadwalMingguan} />
               </>
             )}
-          </>,
+          </>
+          ),
           slotKonsol,
         )}
 
@@ -460,6 +492,10 @@ const s = {
     padding: '3px 7px 2px', border: '2px solid #04192A', textShadow: 'none',
   },
   labelBiru: { background: '#5ED0FF', color: '#04192A' },
+  // Label status perjalanan yang bisa diketuk, dengan segitiga kecil penanda bisa dibuka
+  labelTombol: { display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', borderRadius: 0, textTransform: 'uppercase', transition: 'background 0.2s, color 0.2s' },
+  labelPutih: { background: '#FFFFFF', color: '#04192A' },
+  segitiga: { width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderTop: '5px solid currentColor', transition: 'transform 0.2s ease-out' },
   labelMerah: { background: '#BC1E2F', color: '#fff' },
   labelHijau: { background: '#4ADE80', color: '#04192A' },
   labelKuning: { background: '#FFD45E', color: '#04192A' },

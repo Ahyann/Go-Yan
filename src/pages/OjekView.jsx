@@ -49,6 +49,7 @@ export default function OjekView({
   onAkhiriMinggu,
   onTerima,
   onTolak,
+  onUbahStatus,
   onSelesai,
   onCatatRiwayat,
   onTandaiLunas,
@@ -295,6 +296,7 @@ export default function OjekView({
             permintaan={permintaan}
             onTerima={onTerima}
             onTolak={onTolak}
+            onUbahStatus={onUbahStatus}
             onSelesai={onSelesai}
             misiSelesai={misiSelesai}
             setMisiSelesai={setMisiSelesai}

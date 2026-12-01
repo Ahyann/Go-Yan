@@ -43,7 +43,7 @@ export default function App() {
 
 function AppIsi() {
   const { user, role, isDemo, logout } = useAuth()
-  const { permintaan, kirimGo, terima, tolak, selesai, batal } = usePermintaanAktif()
+  const { permintaan, kirimGo, terima, tolak, selesai, batal, ubahStatusOjek } = usePermintaanAktif()
   const { riwayat, siap: riwayatSiap, tambahRiwayat, tandaiLunas, hapusRiwayat, editRiwayat } = useRiwayat()
   const { jadwal: jadwalMingguan, simpanJadwal, tandaiSelesai: tandaiSelesaiJadwal, akhiriMinggu } = useJadwalMingguan()
   const { data: notifSelesaiData, tandaiSelesai, hapusNotifSelesai } = usePesananSelesai()
@@ -164,6 +164,7 @@ function AppIsi() {
           onAkhiriMinggu={akhiriMinggu}
           onTerima={terima}
           onTolak={tolak}
+          onUbahStatus={ubahStatusOjek}
           onSelesai={selesaikanRide}
           onCatatRiwayat={catatRiwayatSelesai}
           onTandaiLunas={tandaiLunas}
