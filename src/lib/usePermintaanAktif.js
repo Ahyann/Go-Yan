@@ -94,7 +94,6 @@ export function usePermintaanAktif() {
       status: STATUS_PERMINTAAN.MENUNGGU,
       dibuatPada: Date.now(),
     })
-    await bersih
     if (!isDemo) {
       kirimNotifikasi(
         'ojek',
@@ -103,6 +102,7 @@ export function usePermintaanAktif() {
         'pesenan'
       )
     }
+    await bersih
   }
 
   async function terima() {

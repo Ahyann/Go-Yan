@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { ref, set, onDisconnect, remove } from 'firebase/database'
+import { ref, set, onDisconnect, onValue, remove } from 'firebase/database'
 import { rtdb } from './firebase'
 import { rtdbPath } from './demoPath'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -15,14 +15,19 @@ export function usePresence(role) {
       set(presenceRef, document.visibilityState === 'visible')
     }
 
-    updatePresence()
-    onDisconnect(presenceRef).remove()
+    // onDisconnect hanya berlaku sekali per sambungan, jadi dipasang ulang tiap tersambung lagi. Kalau tidak, status
+    // "app terbuka" bisa tersangkut dan semua notifikasi chat ke akun ini dilewati.
+    const lepasSambungan = onValue(ref(rtdb, '.info/connected'), (snap) => {
+      if (snap.val() !== true) return
+      onDisconnect(presenceRef).remove().then(updatePresence)
+    })
 
     document.addEventListener('visibilitychange', updatePresence)
     window.addEventListener('focus', updatePresence)
     window.addEventListener('blur', updatePresence)
 
     return () => {
+      lepasSambungan()
       document.removeEventListener('visibilitychange', updatePresence)
       window.removeEventListener('focus', updatePresence)
       window.removeEventListener('blur', updatePresence)

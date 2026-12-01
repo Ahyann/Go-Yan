@@ -43,7 +43,8 @@ messaging.onBackgroundMessage(async (payload) => {
     tag: payload.data?.tag || 'go-yan-umum',
     renotify: true,
   }
-  self.registration.showNotification(judul, opsi)
+  // wajib di-return: tanpa itu browser boleh mematikan service worker sebelum notifikasinya sempat tampil
+  return self.registration.showNotification(judul, opsi)
 })
 
 // Versi sebelumnya sempat menyimpan gambar peta lewat service worker ini dan memperlambat pembukaan app.

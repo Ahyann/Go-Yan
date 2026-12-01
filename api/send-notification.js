@@ -82,13 +82,26 @@ export default async function handler(req, res) {
       tokens,
       data: { title, body, type, tag },
       webpush: {
+        // prioritas tinggi: tanpa ini HP yang layarnya mati boleh menunda notifikasi
+        headers: { Urgency: 'high' },
         fcmOptions: {
           link: 'https://go-yan.vercel.app',
         },
       },
     })
 
+    // Token yang sudah tidak berlaku dihapus, supaya ikon lonceng penerima tidak tetap terlihat menyala.
+    // Urutan hasil.responses sama dengan urutan tokens.
+    const tokenMati = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token']
+    await Promise.all(
+      snapshot.docs
+        .filter((d) => d.data().token)
+        .filter((_, i) => tokenMati.includes(hasil.responses[i]?.error?.code))
+        .map((d) => d.ref.delete())
+    )
+
     return res.status(200).json({
+      kode: hasil.responses.map((r) => r.error?.code).filter(Boolean),
       terkirim: hasil.successCount,
       gagal: hasil.failureCount,
     })

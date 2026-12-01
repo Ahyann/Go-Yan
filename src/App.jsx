@@ -4,7 +4,7 @@ import { LanguageProvider } from './context/LanguageContext.jsx'
 import { usePermintaanAktif } from './lib/usePermintaanAktif'
 import { useRiwayat } from './lib/useRiwayat'
 import { useJadwalMingguan } from './lib/useJadwalMingguan'
-import { dengarkanNotifForeground, kirimNotifikasi } from './lib/notifikasi'
+import { dengarkanNotifForeground, kirimNotifikasi, segarkanTokenNotifikasi, tampilkanNotifSaatTerbuka } from './lib/notifikasi'
 import { usePresence } from './lib/usePresence'
 import { usePesananSelesai } from './lib/usePesananSelesai'
 import LoginPage from './pages/LoginPage.jsx'
@@ -40,7 +40,7 @@ export default function App() {
 }
 
 function AppIsi() {
-  const { user, role, logout } = useAuth()
+  const { user, role, isDemo, logout } = useAuth()
   const { permintaan, kirimGo, terima, tolak, selesai, batal } = usePermintaanAktif()
   const { riwayat, siap: riwayatSiap, tambahRiwayat, tandaiLunas, hapusRiwayat, editRiwayat } = useRiwayat()
   const { jadwal: jadwalMingguan, simpanJadwal, tandaiSelesai: tandaiSelesaiJadwal, akhiriMinggu } = useJadwalMingguan()
@@ -58,10 +58,19 @@ function AppIsi() {
   }, [permintaan?.status])
 
   useEffect(() => {
-    dengarkanNotifForeground((payload) => {
-      console.log('Notif diterima saat app kebuka:', payload)
-    })
+    dengarkanNotifForeground(tampilkanNotifSaatTerbuka)
   }, [])
+
+  // Token push disegarkan saat app dibuka dan tiap kali kembali ke layar.
+  useEffect(() => {
+    if (!user || !role || isDemo) return
+    const segarkan = () => {
+      if (document.visibilityState === 'visible') segarkanTokenNotifikasi(user.uid, role)
+    }
+    segarkan()
+    document.addEventListener('visibilitychange', segarkan)
+    return () => document.removeEventListener('visibilitychange', segarkan)
+  }, [user, role, isDemo])
 
   // Slide selesai: perjalanan ditutup dan penumpang diberi tahu. Catatan riwayat baru dibuat saat ojek menekan OK
   // di kartu MISSION COMPLETE (catatRiwayatSelesai), jadi info perjalanan dikembalikan untuk disimpan sementara.
