@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from 'react-leaflet'
+import LapisanGoBersama from './LapisanGoBersama.jsx'
+import { usePetaGoAktif } from '../lib/petaGo'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { STATUS_PERMINTAAN, AKSI, LOKASI_OFFICE, LOKASI_UPN } from '../lib/constants'
@@ -461,6 +463,8 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
     )
   }, [mendarat])
   const { isDemo } = useAuth()
+  // Selama popup GO terbuka, kartu dan chat di atas peta menyingkir (petanya dipakai bersama popup)
+  const goAktif = usePetaGoAktif()
   const lokasiOjek = useLokasiOjek()
   const ruteOjek = useRuteOjek()
   const rumahAhyan = useRumahOjek()
@@ -656,7 +660,7 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
   const suaraBubbleSaya = pesanSaya?.suara ?? ''
 
   return (
-    <div ref={wrapRef} style={s.wrap}>
+    <div ref={wrapRef} style={s.wrap} className={goAktif ? 'peta-go-aktif' : undefined}>
       {ruteTampil && (
         <div role="status" style={s.chipRute}>
           <span style={{ color: '#5ED0FF' }}>{ruteTampil.tujuan === 'antar' || ruteTampil.tujuan === 'office' ? t.ruteKeTujuan : t.ruteKeKamu}</span>
@@ -678,6 +682,7 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
         dragging={true}
         scrollWheelZoom={true}
       >
+        <LapisanGoBersama />
         <SimpanPosisiPeta />
         <TandaiGeserUser />
         <PusatkanKeSaya sinyal={sinyalLive} posisi={posisiSayaMarker} />

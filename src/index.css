@@ -481,10 +481,9 @@ button {
 @keyframes foto-lompat { 0% { transform: translateY(14px); filter: brightness(1.8); } 40% { transform: translateY(-10px); } 65% { transform: translateY(2px); } 100% { transform: none; filter: none; } }
 
 /* Transisi popup GO. Masuk: tombol GO di dock melebar jadi "Send to Ahyan" (0-300 ms), header turun, panel waktu naik
-   dari bawah, dan peta diam di tempatnya (hanya fade singkat, tidak bergeser atau ditimpa gerakan). Batal dan kirim memakai urutan yang sama terbalik. Aturan di dalam .gp-buka = keadaan
+   dari bawah, dan peta Home tetap dipakai (popup tidak punya peta sendiri). Batal dan kirim memakai urutan yang sama terbalik. Aturan di dalam .gp-buka = keadaan
    terbuka; aturan dasar (tanpa .gp-buka) = keadaan tertutup beserta transisi keluarnya. */
 .gp-kepala { transform: translateY(-100%); opacity: 0; transition: transform 0.24s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.18s ease-out; }
-.gp-peta { opacity: 0; transition: opacity 0.15s ease-out 0.3s; } /* saat batal peta tetap di tempat, baru memudar di akhir */
 .gp-isi { transform: translateY(100%); transition: transform 0.28s cubic-bezier(0.23, 1, 0.32, 1); }
 .gp-dock { background-color: transparent; border-color: transparent !important; transition: none; }
 /* Tombol melebar lewat clip-path (bukan left/right) supaya tidak memicu layout tiap frame. Bentuk awal = tombol GO di dock, miring seperti aslinya. */
@@ -494,17 +493,16 @@ button {
 .gp-t1 { opacity: 1; transition: opacity 0.16s ease-out 0.14s; }
 .gp-t2 { opacity: 0; transform: translateY(8px); filter: blur(2px); transition: opacity 0.12s ease-out, transform 0.12s ease-out, filter 0.12s ease-out; }
 .gp-buka .gp-kepala { transform: none; opacity: 1; transition: transform 0.32s cubic-bezier(0.23, 1, 0.32, 1) 0.12s, opacity 0.2s ease-out 0.12s; }
-.gp-buka .gp-peta { opacity: 1; transition: opacity 0.2s ease-out 0.05s; }
 .gp-titik { animation: gp-titik 0.35s ease-out both; }
 @keyframes gp-titik { from { opacity: 0; } }
-.gp-rute { animation: gp-rute 0.5s ease-out both; }
-@keyframes gp-rute { from { stroke-opacity: 0; } }
+/* Selama popup GO terbuka, kartu status, chip rute, dan chat di atas peta Home menyingkir; petanya sendiri tetap. */
+.peta-go-aktif > :not(.leaflet-container) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.2s ease-out; }
 .gp-buka .gp-isi { transform: none; transition: transform 0.44s cubic-bezier(0.23, 1, 0.32, 1) 0.17s; }
 .gp-buka .gp-tombol-luar { clip-path: polygon(-12px -2px, calc(100% + 12px) -2px, calc(100% + 12px) 52px, -12px 52px); transition: clip-path 0.3s cubic-bezier(0.23, 1, 0.32, 1); }
 .gp-buka .gp-t1 { opacity: 0; transition: opacity 0.12s ease-out; }
 .gp-buka .gp-t2 { opacity: 1; transform: none; filter: none; transition: opacity 0.2s ease-out 0.12s, transform 0.26s cubic-bezier(0.23, 1, 0.32, 1) 0.12s, filter 0.2s ease-out 0.12s; }
 @media (prefers-reduced-motion: reduce) {
-  .gp-kepala, .gp-peta, .gp-isi, .gp-tombol-luar, .gp-t1, .gp-t2, .gp-buka .gp-kepala, .gp-buka .gp-peta, .gp-buka .gp-isi, .gp-buka .gp-tombol-luar, .gp-buka .gp-t1, .gp-buka .gp-t2 { transition-duration: 0.01s; transition-delay: 0s; }
+  .gp-kepala, .gp-isi, .gp-tombol-luar, .gp-t1, .gp-t2, .gp-buka .gp-kepala, .gp-buka .gp-isi, .gp-buka .gp-tombol-luar, .gp-buka .gp-t1, .gp-buka .gp-t2 { transition-duration: 0.01s; transition-delay: 0s; }
 }
 
 /* Pindah otomatis ke Home (misalnya setelah membatalkan pesanan dari tab lain): halaman masuk dari kiri. */

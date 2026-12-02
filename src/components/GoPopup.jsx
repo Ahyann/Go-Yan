@@ -1,19 +1,17 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { MapContainer, TileLayer, Marker, Polyline, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
 import { AKSI, TITIK_TURUN } from '../lib/constants'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useLockBodyScroll } from '../lib/useLockBodyScroll'
 import { useRumah } from '../lib/useRumah'
 import { useRumahOjek } from '../lib/useRumahOjek'
-import { dekatIkon } from '../lib/tempatBerikon'
 import { useProfilIkon } from '../lib/useProfilIkon'
 import { perkirakanDurasi, waktuDariJam } from '../lib/estimasiWaktu'
 import TimeWheelPicker from './TimeWheelPicker.jsx'
 import { playGoBuka, playGoTutup } from '../lib/sound'
+import { setPetaGo, resetPetaGo } from '../lib/petaGo'
 
 // Popup GO layar penuh, seperti aplikasi ojek: kolom "jemput di mana" dan "antar ke mana" di pojok kiri atas peta.
 // Kolom diisi lewat empat kotak pintasan (Office = titik temu, Rumah, Lokasiku, Pilih di peta) atau pencarian
@@ -21,103 +19,6 @@ import { playGoBuka, playGoTutup } from '../lib/sound'
 // peta bisa digeser untuk membetulkan pin. Tombol lokasi menampilkan posisi Fajri sebagai patokan.
 // Aksi jemput/antar ditentukan dari isinya supaya bentuk data riwayat tidak berubah.
 const KUNCI = import.meta.env.VITE_MAPTILER_KEY
-
-// Peta kecil mengikuti titik kolom yang sedang diatur. Saat konfirmasi, pusat peta adalah titiknya.
-function IkutTitik({ titik, bebas, onGeser, pusatkan, animasi }) {
-  const map = useMap()
-  useEffect(() => {
-    if (titik && !bebas) map.setView(titik, 17, { animate: animasi })
-  }, [titik, bebas, map])
-  // titik baru saat konfirmasi (hasil cari dipilih): pindahkan peta sekali
-  useEffect(() => {
-    if (pusatkan) map.setView(pusatkan, 17, { animate: animasi })
-  }, [pusatkan, map])
-  // Hanya geseran tangan yang mengubah titik; pemindahan peta lewat kode (setView) tidak dihitung
-  const digeser = useRef(false)
-  useMapEvents({
-    dragstart: () => { digeser.current = true },
-    moveend: () => {
-      if (!bebas || !digeser.current) return
-      digeser.current = false
-      const c = map.getCenter()
-      onGeser([c.lat, c.lng])
-    },
-  })
-  return null
-}
-
-// Gambar rute jemput ke tujuan dan zoom keluar supaya seluruh jalurnya terlihat, seperti Gojek. Ruang di atas dan bawah
-// disisakan untuk kolom cari dan tombol.
-// Setelah popup muncul, peta bergeser (zoom + geser halus) dari tampilan lebar ke bingkai jemput-tujuan.
-function GeserAwal({ a, b, aktif }) {
-  const map = useMap()
-  const sudah = useRef(false)
-  useEffect(() => {
-    if (!aktif || sudah.current || !a || !b) return
-    sudah.current = true
-    map.fitBounds(L.latLngBounds([a, b]), { paddingTopLeft: [40, 130], paddingBottomRight: [40, 60], animate: true, duration: 0.9, maxZoom: 16 })
-  }, [aktif, a, b, map])
-  return null
-}
-
-function PasKeRute({ garis, animasi }) {
-  const map = useMap()
-  useEffect(() => {
-    if (!garis?.length) return
-    map.fitBounds(L.latLngBounds(garis), { paddingTopLeft: [24, 120], paddingBottomRight: [24, 60], animate: animasi, maxZoom: 17 })
-  }, [garis, map])
-  return null
-}
-
-function ikonPin(warna) {
-  return L.divIcon({
-    className: 'gp-titik',
-    html: `<svg width="26" height="34" viewBox="0 0 24 32" style="display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))"><path d="M12 31s-10-11-10-18a10 10 0 0 1 20 0c0 7-10 18-10 18z" fill="${warna}" stroke="#04192A" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#fff"/></svg>`,
-    iconSize: [26, 34],
-    iconAnchor: [13, 34],
-  })
-}
-// Titik jemput dibuat bulat (titik awal), tujuan tetap berbentuk pin
-const PIN_JEMPUT = L.divIcon({
-  className: 'gp-titik',
-  html: '<div style="width:18px;height:18px;border-radius:50%;background:#E2323F;border:4px solid #fff;box-shadow:0 0 0 2px #04192A,0 2px 6px rgba(0,0,0,.5);box-sizing:border-box"></div>',
-  iconSize: [18, 18],
-  iconAnchor: [9, 9],
-})
-// Ikon Office di titik temu, supaya tempatnya selalu terlihat di peta popup
-const IKON_OFFICE = L.divIcon({
-  className: '',
-  html: '<img src="/icons/office.png" alt="" style="width:20px;height:30px;image-rendering:pixelated;pointer-events:none;display:block" />',
-  iconSize: [20, 30],
-  iconAnchor: [10, 30],
-})
-// Ikon rumah di peta popup (rumah Ahyan dibuat biru seperti di peta utama)
-const ikonRumah = (filter) => L.divIcon({
-  className: '',
-  html: `<img src="/icons/rumah.png" alt="" style="width:24px;height:24px;image-rendering:pixelated;pointer-events:none;display:block;${filter ? `filter:${filter};` : ''}" />`,
-  iconSize: [24, 24],
-  iconAnchor: [12, 12],
-})
-const IKON_RUMAH_FAJRI = ikonRumah('')
-const IKON_RUMAH_AHYAN = ikonRumah('hue-rotate(200deg) saturate(1.3)')
-const PIN_ANTAR = ikonPin('#5ED0FF')
-
-// Saat tombol posisi dinyalakan: kalau karakter Fajri tidak terlihat di peta, peta zoom keluar sampai terlihat. Pusat peta
-// tidak bergeser (supaya pin pilihan tetap di tengah), jadi yang diperlukan hanya zoom yang cukup untuk memuat kedua titik.
-function LihatPosisi({ posisi, sinyal }) {
-  const map = useMap()
-  const dipakai = useRef(0)
-  useEffect(() => {
-    if (!sinyal || sinyal === dipakai.current || !posisi) return
-    dipakai.current = sinyal
-    if (map.getBounds().pad(-0.12).contains(posisi)) return
-    const pusat = map.getCenter()
-    const bayangan = L.latLng(pusat.lat * 2 - posisi[0], pusat.lng * 2 - posisi[1])
-    const zoom = map.getBoundsZoom(L.latLngBounds([posisi, bayangan]), false, L.point(90, 250))
-    map.setView(pusat, Math.min(zoom, map.getZoom()), { animate: true })
-  }, [sinyal, posisi, map])
-  return null
-}
 
 const IKON = {
   lokasi: (
@@ -183,8 +84,9 @@ export default function GoPopup({ onClose, onSubmit }) {
   // "Send to Ahyan", lalu panel naik dan peta bergeser ke bingkai baru. Batal dan kirim memakai urutan yang sama terbalik.
   const [tampil, setTampil] = useState(false)
   const [siap, setSiap] = useState(false) // tombol kirim baru bisa dipencet setelah transisi masuk selesai
-  // Urutan isi peta setelah popup muncul: 1 peta bergeser, 2 titik jemput/tujuan muncul, 3 rute dan navigasi muncul
+  // Urutan isi peta setelah popup muncul: 1 peta bergeser, 2 titik muncul, 3 peta zoom keluar ke rute lalu garis rute tergambar
   const [tahap, setTahap] = useState(0)
+  const lubangRef = useRef(null)
   const [menutup, setMenutup] = useState(false)
   useEffect(() => {
     playGoBuka()
@@ -192,7 +94,7 @@ export default function GoPopup({ onClose, onSubmit }) {
     let r2 = 0
     const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setTampil(true)) })
     const b = setTimeout(() => setSiap(true), 620)
-    const urut = [[700, 1], [1700, 2], [2050, 3]].map(([ms, n]) => setTimeout(() => setTahap(n), ms))
+    const urut = [[700, 1], [1700, 2], [2000, 3]].map(([ms, n]) => setTimeout(() => setTahap(n), ms))
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(b); urut.forEach(clearTimeout) }
   }, [])
   const akhiri = (denganSuara) => {
@@ -368,12 +270,6 @@ export default function GoPopup({ onClose, onSubmit }) {
   const lihatRute = Boolean(rute) && siapRute
 
   const kolomKonfirmasi = konfirmasi?.kolom || null
-  // Tampilan awal peta: lebar, berpusat di antara titik jemput dan tujuan; lalu digeser oleh GeserAwal
-  const [awal] = useState(() => {
-    const a = jemput.titik
-    const b = antar.titik
-    return { pusat: a && b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : TITIK_TURUN, zoom: 13 }
-  })
   const fokusPeta = kolomKonfirmasi || aktif || 'jemput'
   const titikPeta = nilaiKolom(fokusPeta).titik
   const sama = jemput.jenis === antar.jenis && (jemput.jenis === 'office' || jemput.jenis === 'rumah')
@@ -397,6 +293,15 @@ export default function GoPopup({ onClose, onSubmit }) {
   }
 
   const labelPeta = `${fokusPeta === 'jemput' ? t.goJemputDi : t.goTujuan}: ${nilaiKolom(fokusPeta).nama}`.toUpperCase()
+
+  // Peta Home dipakai bersama: popup menerbitkan keadaannya, LapisanGoBersama (di dalam peta Home) menggambarnya
+  useEffect(() => {
+    setPetaGo({ aktif: true, lubang: lubangRef.current })
+    return () => resetPetaGo()
+  }, [])
+  useEffect(() => {
+    setPetaGo({ tahap, siap, jemput, antar, kolomKonfirmasi, konfirmasi, lihatRute, siapRute, rute, posisiSaya, ikonSaya, titikPeta, sinyalLihat, onGeser: saatPinDigeser, adaIkon })
+  })
 
   const PINTAS = [
     { jenis: 'office', label: 'Office', ikon: <img src="/icons/office.png" alt="" style={s.ikonGambar} /> },
@@ -446,26 +351,8 @@ export default function GoPopup({ onClose, onSubmit }) {
           <button type="button" className="tekan" style={s.tutup} onClick={tutup} aria-label={t.goTutup}>{IKON.x}</button>
         </div>
 
-        <div className="gp-peta" style={s.peta}>
-          <MapContainer center={awal.pusat} zoom={awal.zoom} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging scrollWheelZoom="center" touchZoom="center" doubleClickZoom={false}>
-            <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${KUNCI}`} maxZoom={22} maxNativeZoom={22} />
-            <Marker position={TITIK_TURUN} icon={IKON_OFFICE} interactive={false} zIndexOffset={-100} />
-            {rumah && <Marker position={rumah} icon={IKON_RUMAH_FAJRI} interactive={false} zIndexOffset={-100} />}
-            {rumahAhyan && <Marker position={rumahAhyan} icon={IKON_RUMAH_AHYAN} interactive={false} zIndexOffset={-100} />}
-            {posisiSaya && <Marker position={posisiSaya} icon={ikonSaya} interactive={false} zIndexOffset={400} />}
-            {lihatRute && tahap >= 3 && (
-              <>
-                <Polyline positions={rute.garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.85, className: 'gp-rute', lineCap: 'round', lineJoin: 'round' }} interactive={false} />
-                <Polyline positions={rute.garis} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, className: 'gp-rute', lineCap: 'round', lineJoin: 'round' }} interactive={false} />
-                <PasKeRute garis={rute.garis} animasi={siap} />
-              </>
-            )}
-            {tahap >= 2 && jemput.titik && kolomKonfirmasi !== 'jemput' && !dekatIkon(jemput.titik, adaIkon) && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
-            {tahap >= 2 && antar.titik && kolomKonfirmasi !== 'antar' && !dekatIkon(antar.titik, adaIkon) && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
-            <GeserAwal a={jemput.titik} b={antar.titik} aktif={tahap >= 1} />
-            <IkutTitik animasi={siap} titik={tahap < 3 || lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={saatPinDigeser} />
-            <LihatPosisi posisi={posisiSaya} sinyal={sinyalLihat} />
-          </MapContainer>
+        {/* Lubang tembus ke peta Home: popup tidak punya peta sendiri (lihat lib/petaGo.js) */}
+        <div ref={lubangRef} style={s.peta}>
           {titikPeta && konfirmasi && (
             fokusPeta === 'jemput' ? (
               <div style={s.bulatTengah} aria-hidden="true" />
@@ -570,14 +457,14 @@ const GARIS = '1px solid rgba(96, 192, 240, 0.4)'
 
 const s = {
   // Latar overlay transparan: selama transisi masuk, halaman Home dan dock asli masih terlihat di belakang.
-  overlay: { position: 'fixed', inset: 0, display: 'flex', justifyContent: 'center', zIndex: 9999 },
-  sheet: { width: '100%', maxWidth: 480, height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflowY: 'hidden', overscrollBehavior: 'contain' },
-  kepala: { flexShrink: 0, background: 'var(--panel)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'max(12px, env(safe-area-inset-top)) 14px 10px', borderBottom: '3px solid var(--nav-red)' },
+  overlay: { position: 'fixed', inset: 0, display: 'flex', justifyContent: 'center', zIndex: 9999, pointerEvents: 'none' },
+  sheet: { width: '100%', maxWidth: 480, height: '100%', boxSizing: 'border-box', pointerEvents: 'none', display: 'flex', flexDirection: 'column', overflowY: 'hidden', overscrollBehavior: 'contain' },
+  kepala: { flexShrink: 0, pointerEvents: 'auto', background: 'var(--panel)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'max(12px, env(safe-area-inset-top)) 14px 10px', borderBottom: '3px solid var(--nav-red)' },
   judul: { fontFamily: 'var(--font-judul)', fontSize: 28, letterSpacing: '0.06em', color: '#fff', transform: 'skewX(-8deg)' },
   tutup: { width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)', border: GARIS },
-  peta: { flex: 1, minHeight: 300, position: 'relative', borderBottom: GARIS },
+  peta: { flex: 1, minHeight: 200, position: 'relative', borderBottom: GARIS },
   pin: { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -100%)', zIndex: 500, pointerEvents: 'none' },
-  atasPeta: { position: 'absolute', left: 10, top: 10, zIndex: 600, width: 'min(240px, calc(100% - 20px))', display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 'calc(100% - 20px)' },
+  atasPeta: { pointerEvents: 'auto', position: 'absolute', left: 10, top: 10, zIndex: 600, width: 'min(240px, calc(100% - 20px))', display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 'calc(100% - 20px)' },
   duaKolom: { position: 'relative', display: 'flex', flexDirection: 'column', gap: 3, paddingRight: 38 },
   kolom: { display: 'flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 4px 0 8px', background: GELAP, boxShadow: '0 4px 12px rgba(0,0,0,0.35)', border: GARIS, margin: 0 },
   kolomAktif: { borderColor: 'var(--glow-blue)', boxShadow: 'inset 0 0 0 1px var(--glow-blue)' },
@@ -600,20 +487,20 @@ const s = {
   barisNama: { display: 'block', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   ket: { display: 'block', fontSize: 10.5, color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' },
   info: { margin: 0, padding: '10px', fontFamily: PIX, fontSize: 8, letterSpacing: '0.05em', color: 'var(--text-dim)' },
-  tombolLive: { position: 'absolute', right: 10, top: 10, zIndex: 600, height: 38, padding: '0 9px', display: 'flex', alignItems: 'center', gap: 6, background: GELAP, border: GARIS, color: 'var(--glow-blue)', fontFamily: PIX, fontSize: 8, letterSpacing: '0.05em', whiteSpace: 'nowrap', textTransform: 'uppercase' },
+  tombolLive: { pointerEvents: 'auto', position: 'absolute', right: 10, top: 10, zIndex: 600, height: 38, padding: '0 9px', display: 'flex', alignItems: 'center', gap: 6, background: GELAP, border: GARIS, color: 'var(--glow-blue)', fontFamily: PIX, fontSize: 8, letterSpacing: '0.05em', whiteSpace: 'nowrap', textTransform: 'uppercase' },
   bulatTengah: { position: 'absolute', left: '50%', top: '50%', width: 20, height: 20, marginLeft: -10, marginTop: -10, borderRadius: '50%', background: '#E2323F', border: '4px solid #fff', boxSizing: 'border-box', boxShadow: '0 0 0 2px #04192A, 0 2px 6px rgba(0,0,0,.5)', zIndex: 500, pointerEvents: 'none' },
   tombolLiveNyala: { background: 'var(--glow-blue)', color: '#04192A', borderColor: 'var(--glow-blue)' },
   labelPeta: { position: 'absolute', left: 10, bottom: 10, zIndex: 500, maxWidth: 'calc(100% - 20px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', boxSizing: 'border-box', background: 'rgba(1, 42, 64, 0.9)', border: '1px solid rgba(96, 192, 240, 0.5)', color: '#BFE9FF', fontFamily: PIX, fontSize: 9, letterSpacing: '0.05em', padding: '5px 8px 4px', pointerEvents: 'none' },
-  kartuKonfirmasi: { position: 'absolute', left: 10, right: 10, bottom: 10, zIndex: 600, display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px 10px', background: GELAP, borderTop: '2px solid var(--nav-red)', boxShadow: '0 6px 16px rgba(0,0,0,0.4)' },
+  kartuKonfirmasi: { pointerEvents: 'auto', position: 'absolute', left: 10, right: 10, bottom: 10, zIndex: 600, display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px 10px', background: GELAP, borderTop: '2px solid var(--nav-red)', boxShadow: '0 6px 16px rgba(0,0,0,0.4)' },
   konfirmasiJudul: { fontFamily: PIX, fontSize: 7, letterSpacing: '0.05em', color: 'var(--text-dim)' },
   konfirmasiNama: { fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   barisKonfirmasi: { display: 'flex', gap: 6, marginTop: 5 },
   tombolBatalKonfirmasi: { height: 40, padding: '0 12px', border: GARIS, color: 'var(--text)', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
   tombolKonfirmasi: { flex: 1, height: 40, background: 'var(--glow-blue)', color: '#04192A', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
-  isi: { flexShrink: 0, background: 'var(--panel)', padding: '8px 16px calc(var(--safe-bottom) + 84px)', display: 'flex', flexDirection: 'column', gap: 4 },
+  isi: { flexShrink: 0, pointerEvents: 'auto', background: 'var(--panel)', padding: '8px 16px calc(var(--safe-bottom) + 84px)', display: 'flex', flexDirection: 'column', gap: 4 },
   lbl: { display: 'flex', flexDirection: 'column', gap: 6, fontFamily: MONO, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#B0BAD6' },
   // Ukuran dan posisi meniru dock di BottomNav.jsx (tinggi 60, tepi 14, tombol 46 di dalamnya)
-  dock: { position: 'fixed', left: 14, right: 14, bottom: 'calc(var(--safe-bottom) + 14px)', maxWidth: 452, margin: '0 auto', height: 60, boxSizing: 'border-box', border: '1px solid transparent', zIndex: 2 },
+  dock: { pointerEvents: 'auto', position: 'fixed', left: 14, right: 14, bottom: 'calc(var(--safe-bottom) + 14px)', maxWidth: 452, margin: '0 auto', height: 60, boxSizing: 'border-box', border: '1px solid transparent', zIndex: 2 },
   tombolLuar: { position: 'absolute', top: 6, left: 5, right: 5, height: 46 },
   kirim: { position: 'relative', display: 'block', width: '100%', height: 46, padding: 0, background: 'var(--nav-red)', border: 0, borderRadius: 0, color: '#fff', transform: 'skewX(-8deg)', overflow: 'hidden', boxShadow: '3px 3px 0 #000, inset 0 -4px 0 rgba(0, 0, 0, 0.28)', fontFamily: 'var(--font-judul)', letterSpacing: '2px' },
   kirimT1: { position: 'absolute', top: 0, bottom: 0, left: 'calc(100% - 85px)', right: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: 3, fontSize: 28 },

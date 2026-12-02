@@ -26,6 +26,8 @@ function tahan(e, dx, dy) {
   const sasaran = e.target instanceof Element ? e.target : e.target?.parentElement
   // penggeser (slider) tetap bisa diseret
   if (sasaran?.matches('input[type="range"]')) return
+  // peta Leaflet (juga yang dipakai bersama popup GO) menggeser isinya sendiri
+  if (sasaran?.closest('.leaflet-container')) return
   const popup = sasaran?.closest('[data-popup]')
   if (!popup || !masihBisaGulir(sasaran, popup, dx, dy)) e.preventDefault()
 }
