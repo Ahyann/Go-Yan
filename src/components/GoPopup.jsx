@@ -92,6 +92,35 @@ const IKON = {
   ),
 }
 
+// Titik dari Lokasiku atau pin di peta tidak punya nama, jadi namanya diganti alamat (reverse geocoding MapTiler).
+// Selama alamat belum ada, nama sementara ("Lokasiku" / "Titik jemput") tetap tampil.
+function useAlamat(nilai, setNilai) {
+  const lat = nilai.titik?.[0]
+  const lng = nilai.titik?.[1]
+  const perlu = (nilai.jenis === 'lokasi' || nilai.jenis === 'peta') && lat != null && lng != null
+  useEffect(() => {
+    if (!perlu) return undefined
+    const kendali = new AbortController()
+    const jeda = setTimeout(() => {
+      fetch(`https://api.maptiler.com/geocoding/${lng},${lat}.json?key=${KUNCI}&language=id&limit=1`, { signal: kendali.signal })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+        .then((d) => {
+          const f = d?.features?.[0]
+          if (!f) return
+          const alamat = `${f.text || ''}${f.address ? ` ${f.address}` : ''}`.trim() || String(f.place_name || '').split(',')[0]
+          if (!alamat) return
+          // hanya dipakai kalau titiknya belum berubah lagi
+          setNilai((prev) => (prev.titik?.[0] === lat && prev.titik?.[1] === lng ? { ...prev, nama: alamat } : prev))
+        })
+        .catch(() => {})
+    }, 500)
+    return () => {
+      clearTimeout(jeda)
+      kendali.abort()
+    }
+  }, [perlu, lat, lng]) // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export default function GoPopup({ onClose, onSubmit }) {
   const { t } = useLanguage()
   const { isDemo } = useAuth()
@@ -145,6 +174,9 @@ export default function GoPopup({ onClose, onSubmit }) {
     return () => navigator.geolocation.clearWatch(id)
   }, [live]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => kendaliCari.current?.abort(), [])
+
+  useAlamat(jemput, setJemput)
+  useAlamat(antar, setAntar)
 
   const isi = (kolom, nilai) => (kolom === 'jemput' ? setJemput(nilai) : setAntar(nilai))
   const nilaiKolom = (kolom) => (kolom === 'jemput' ? jemput : antar)
