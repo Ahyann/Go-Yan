@@ -48,6 +48,18 @@ function IkutTitik({ titik, bebas, onGeser, pusatkan, animasi }) {
 
 // Gambar rute jemput ke tujuan dan zoom keluar supaya seluruh jalurnya terlihat, seperti Gojek. Ruang di atas dan bawah
 // disisakan untuk kolom cari dan tombol.
+// Setelah popup muncul, peta bergeser (zoom + geser halus) dari tampilan lebar ke bingkai jemput-tujuan.
+function GeserAwal({ a, b, aktif }) {
+  const map = useMap()
+  const sudah = useRef(false)
+  useEffect(() => {
+    if (!aktif || sudah.current || !a || !b) return
+    sudah.current = true
+    map.fitBounds(L.latLngBounds([a, b]), { paddingTopLeft: [40, 130], paddingBottomRight: [40, 60], animate: true, duration: 0.9, maxZoom: 16 })
+  }, [aktif, a, b, map])
+  return null
+}
+
 function PasKeRute({ garis, animasi }) {
   const map = useMap()
   useEffect(() => {
@@ -59,7 +71,7 @@ function PasKeRute({ garis, animasi }) {
 
 function ikonPin(warna) {
   return L.divIcon({
-    className: '',
+    className: 'gp-titik',
     html: `<svg width="26" height="34" viewBox="0 0 24 32" style="display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))"><path d="M12 31s-10-11-10-18a10 10 0 0 1 20 0c0 7-10 18-10 18z" fill="${warna}" stroke="#04192A" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#fff"/></svg>`,
     iconSize: [26, 34],
     iconAnchor: [13, 34],
@@ -67,7 +79,7 @@ function ikonPin(warna) {
 }
 // Titik jemput dibuat bulat (titik awal), tujuan tetap berbentuk pin
 const PIN_JEMPUT = L.divIcon({
-  className: '',
+  className: 'gp-titik',
   html: '<div style="width:18px;height:18px;border-radius:50%;background:#E2323F;border:4px solid #fff;box-shadow:0 0 0 2px #04192A,0 2px 6px rgba(0,0,0,.5);box-sizing:border-box"></div>',
   iconSize: [18, 18],
   iconAnchor: [9, 9],
@@ -171,6 +183,8 @@ export default function GoPopup({ onClose, onSubmit }) {
   // "Send to Ahyan", lalu panel naik dan peta bergeser ke bingkai baru. Batal dan kirim memakai urutan yang sama terbalik.
   const [tampil, setTampil] = useState(false)
   const [siap, setSiap] = useState(false) // tombol kirim baru bisa dipencet setelah transisi masuk selesai
+  // Urutan isi peta setelah popup muncul: 1 peta bergeser, 2 titik jemput/tujuan muncul, 3 rute dan navigasi muncul
+  const [tahap, setTahap] = useState(0)
   const [menutup, setMenutup] = useState(false)
   useEffect(() => {
     playGoBuka()
@@ -178,7 +192,8 @@ export default function GoPopup({ onClose, onSubmit }) {
     let r2 = 0
     const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setTampil(true)) })
     const b = setTimeout(() => setSiap(true), 620)
-    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(b) }
+    const urut = [[700, 1], [1700, 2], [2050, 3]].map(([ms, n]) => setTimeout(() => setTahap(n), ms))
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(b); urut.forEach(clearTimeout) }
   }, [])
   const akhiri = (denganSuara) => {
     if (menutup) return
@@ -353,6 +368,12 @@ export default function GoPopup({ onClose, onSubmit }) {
   const lihatRute = Boolean(rute) && siapRute
 
   const kolomKonfirmasi = konfirmasi?.kolom || null
+  // Tampilan awal peta: lebar, berpusat di antara titik jemput dan tujuan; lalu digeser oleh GeserAwal
+  const [awal] = useState(() => {
+    const a = jemput.titik
+    const b = antar.titik
+    return { pusat: a && b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : TITIK_TURUN, zoom: 13 }
+  })
   const fokusPeta = kolomKonfirmasi || aktif || 'jemput'
   const titikPeta = nilaiKolom(fokusPeta).titik
   const sama = jemput.jenis === antar.jenis && (jemput.jenis === 'office' || jemput.jenis === 'rumah')
@@ -426,22 +447,23 @@ export default function GoPopup({ onClose, onSubmit }) {
         </div>
 
         <div className="gp-peta" style={s.peta}>
-          <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging scrollWheelZoom="center" touchZoom="center" doubleClickZoom={false}>
+          <MapContainer center={awal.pusat} zoom={awal.zoom} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging scrollWheelZoom="center" touchZoom="center" doubleClickZoom={false}>
             <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${KUNCI}`} maxZoom={22} maxNativeZoom={22} />
             <Marker position={TITIK_TURUN} icon={IKON_OFFICE} interactive={false} zIndexOffset={-100} />
             {rumah && <Marker position={rumah} icon={IKON_RUMAH_FAJRI} interactive={false} zIndexOffset={-100} />}
             {rumahAhyan && <Marker position={rumahAhyan} icon={IKON_RUMAH_AHYAN} interactive={false} zIndexOffset={-100} />}
             {posisiSaya && <Marker position={posisiSaya} icon={ikonSaya} interactive={false} zIndexOffset={400} />}
-            {lihatRute && (
+            {lihatRute && tahap >= 3 && (
               <>
-                <Polyline positions={rute.garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
-                <Polyline positions={rute.garis} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+                <Polyline positions={rute.garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.85, className: 'gp-rute', lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+                <Polyline positions={rute.garis} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, className: 'gp-rute', lineCap: 'round', lineJoin: 'round' }} interactive={false} />
                 <PasKeRute garis={rute.garis} animasi={siap} />
               </>
             )}
-            {jemput.titik && kolomKonfirmasi !== 'jemput' && !dekatIkon(jemput.titik, adaIkon) && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
-            {antar.titik && kolomKonfirmasi !== 'antar' && !dekatIkon(antar.titik, adaIkon) && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
-            <IkutTitik animasi={siap} titik={lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={saatPinDigeser} />
+            {tahap >= 2 && jemput.titik && kolomKonfirmasi !== 'jemput' && !dekatIkon(jemput.titik, adaIkon) && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
+            {tahap >= 2 && antar.titik && kolomKonfirmasi !== 'antar' && !dekatIkon(antar.titik, adaIkon) && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
+            <GeserAwal a={jemput.titik} b={antar.titik} aktif={tahap >= 1} />
+            <IkutTitik animasi={siap} titik={tahap < 3 || lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={saatPinDigeser} />
             <LihatPosisi posisi={posisiSaya} sinyal={sinyalLihat} />
           </MapContainer>
           {titikPeta && konfirmasi && (
