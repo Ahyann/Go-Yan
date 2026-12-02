@@ -3,6 +3,7 @@ import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from './firebase'
 import { firestoreId } from './demoPath'
 import { useAuth } from '../context/AuthContext.jsx'
+import { catat } from './debugLog'
 
 // Titik rumah penumpang. Ini alamat pribadi, jadi sengaja tidak ditulis di kode: akun asli mengambilnya dari Firestore
 // `state/tempat` (field `rumah`). Akun demo tidak pernah membacanya.
@@ -34,8 +35,15 @@ export function useRumah() {
     if (!user || isDemo) return undefined
     const berhenti = onSnapshot(
       doc(db, 'state', firestoreId('tempat', isDemo)),
-      (snap) => setTitik(bacaTitik(snap.data()?.rumah)),
-      () => setTitik(null)
+      (snap) => {
+        const hasil = bacaTitik(snap.data()?.rumah)
+        if (!hasil) catat(snap.exists() ? 'rumah: dokumen state/tempat ada tapi field "rumah" kosong atau bukan lat/lng' : 'rumah: dokumen state/tempat belum dibuat')
+        setTitik(hasil)
+      },
+      (galat) => {
+        catat(`rumah: gagal membaca state/tempat (${galat.code}), cek aturan Firestore`)
+        setTitik(null)
+      }
     )
     return () => {
       berhenti()
