@@ -18,6 +18,7 @@ import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { LOKASI_OFFICE, LOKASI_UPN, TITIK_TURUN } from '../lib/constants'
 import { useRumah } from '../lib/useRumah'
+import { dekatIkon } from '../lib/tempatBerikon'
 import MarkerRumah, { MarkerRumahDi } from './MarkerRumah.jsx'
 import KartuNavigasi from './KartuNavigasi.jsx'
 import { useRumahOjek } from '../lib/useRumahOjek'
@@ -55,12 +56,6 @@ const PIN_JEMPUT = L.divIcon({
   iconAnchor: [8, 8],
 })
 const PIN_ANTAR = ikonPin('#5ED0FF')
-// Pin hanya untuk titik khusus; Office dan rumah sudah punya ikonnya sendiri
-function jauhDariTetap(titik, rumahFajri) {
-  const p = L.latLng(titik)
-  return p.distanceTo(TITIK_TURUN) > 40 && (!rumahFajri || p.distanceTo(rumahFajri) > 40)
-}
-
 const BATAS_PETA = [
   [-11.5, 94.5],
   [6.5, 141.5],
@@ -469,7 +464,7 @@ export default function PetaLokasiPenumpang({
 
         <MarkerRumah label={isDemo ? t.passengerHome : t.fajriHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
         {[['jemput', titikJemput, PIN_JEMPUT], ['antar', titikAntar, PIN_ANTAR]].map(([kunci, titik, ikon]) => (
-          titik && jauhDariTetap(titik, rumahFajri) ? <Marker key={kunci} position={titik} icon={ikon} interactive={false} zIndexOffset={200} /> : null
+          titik && !dekatIkon(titik, [LOKASI_OFFICE, LOKASI_UPN, rumahFajri, rumahSaya]) ? <Marker key={kunci} position={titik} icon={ikon} interactive={false} zIndexOffset={200} /> : null
         ))}
         {<MarkerRumahDi titik={rumahSaya} label={isDemo ? t.driverHome : t.ahyanHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} filter="hue-rotate(200deg) saturate(1.3)" />}
 

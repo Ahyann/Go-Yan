@@ -8,6 +8,8 @@ import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useLockBodyScroll } from '../lib/useLockBodyScroll'
 import { useRumah } from '../lib/useRumah'
+import { useRumahOjek } from '../lib/useRumahOjek'
+import { dekatIkon } from '../lib/tempatBerikon'
 import { useProfilIkon } from '../lib/useProfilIkon'
 import { perkirakanDurasi, waktuDariJam } from '../lib/estimasiWaktu'
 import TimeWheelPicker from './TimeWheelPicker.jsx'
@@ -73,6 +75,15 @@ const IKON_OFFICE = L.divIcon({
   iconSize: [20, 30],
   iconAnchor: [10, 30],
 })
+// Ikon rumah di peta popup (rumah Ahyan dibuat biru seperti di peta utama)
+const ikonRumah = (filter) => L.divIcon({
+  className: '',
+  html: `<img src="/icons/rumah.png" alt="" style="width:24px;height:24px;image-rendering:pixelated;pointer-events:none;display:block;${filter ? `filter:${filter};` : ''}" />`,
+  iconSize: [24, 24],
+  iconAnchor: [12, 12],
+})
+const IKON_RUMAH_FAJRI = ikonRumah('')
+const IKON_RUMAH_AHYAN = ikonRumah('hue-rotate(200deg) saturate(1.3)')
 const PIN_ANTAR = ikonPin('#5ED0FF')
 
 function LihatPosisi({ posisi, sinyal }) {
@@ -131,6 +142,9 @@ export default function GoPopup({ onClose, onSubmit }) {
   const { t } = useLanguage()
   const { isDemo } = useAuth()
   const rumah = useRumah()
+  const rumahAhyan = useRumahOjek()
+  // Tempat yang sudah punya ikon di peta popup: penanda jemput/tujuan tidak digambar di atasnya
+  const adaIkon = [TITIK_TURUN, rumah, rumahAhyan]
   const { ikonFajri } = useProfilIkon()
   // Posisi Fajri di peta memakai ikon karakternya sendiri
   const ikonSaya = useMemo(() => L.divIcon({
@@ -383,6 +397,8 @@ export default function GoPopup({ onClose, onSubmit }) {
           <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging scrollWheelZoom touchZoom doubleClickZoom={false}>
             <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${KUNCI}`} maxZoom={22} maxNativeZoom={22} />
             <Marker position={TITIK_TURUN} icon={IKON_OFFICE} interactive={false} zIndexOffset={-100} />
+            {rumah && <Marker position={rumah} icon={IKON_RUMAH_FAJRI} interactive={false} zIndexOffset={-100} />}
+            {rumahAhyan && <Marker position={rumahAhyan} icon={IKON_RUMAH_AHYAN} interactive={false} zIndexOffset={-100} />}
             {posisiSaya && <Marker position={posisiSaya} icon={ikonSaya} interactive={false} zIndexOffset={400} />}
             {lihatRute && (
               <>
@@ -391,8 +407,8 @@ export default function GoPopup({ onClose, onSubmit }) {
                 <PasKeRute garis={rute.garis} />
               </>
             )}
-            {jemput.titik && kolomKonfirmasi !== 'jemput' && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
-            {antar.titik && kolomKonfirmasi !== 'antar' && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
+            {jemput.titik && kolomKonfirmasi !== 'jemput' && !dekatIkon(jemput.titik, adaIkon) && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
+            {antar.titik && kolomKonfirmasi !== 'antar' && !dekatIkon(antar.titik, adaIkon) && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
             <IkutTitik titik={lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={(p) => kolomKonfirmasi && isi(kolomKonfirmasi, { ...nilaiKolom(kolomKonfirmasi), titik: p })} />
             <LihatPosisi posisi={posisiSaya} sinyal={konfirmasi ? 0 : sinyalLihat} />
           </MapContainer>
