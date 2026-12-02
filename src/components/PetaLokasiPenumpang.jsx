@@ -49,7 +49,12 @@ function ikonPin(warna) {
     iconAnchor: [11, 29],
   })
 }
-const PIN_JEMPUT = ikonPin('#E2323F')
+const PIN_JEMPUT = L.divIcon({
+  className: '',
+  html: '<div style="width:16px;height:16px;border-radius:50%;background:#E2323F;border:3px solid #fff;box-shadow:0 0 0 2px #04192A,0 2px 6px rgba(0,0,0,.5);box-sizing:border-box"></div>',
+  iconSize: [16, 16],
+  iconAnchor: [8, 8],
+})
 const PIN_ANTAR = ikonPin('#5ED0FF')
 // Pin hanya untuk titik khusus; Office dan rumah sudah punya ikonnya sendiri
 function jauhDariTetap(titik, rumahFajri) {

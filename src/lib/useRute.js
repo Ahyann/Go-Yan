@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
+import { perkirakanDurasi } from './estimasiWaktu'
 
 // Rute mengemudi dari layanan OSRM umum (tanpa kunci API). Rute diambil ulang kalau motor sudah bergeser cukup jauh
 // dan sudah lewat jedanya, atau kalau tujuannya berubah jauh (misalnya status pindah ke Mengantar, tujuan jadi Office).
@@ -139,7 +140,7 @@ export function useRute(dari, ke) {
         setRute({
           garis,
           jarak: jalur.distance,
-          durasi: jalur.duration,
+          durasi: perkirakanDurasi(jalur.duration),
           ...siapkanLangkah(garis, jalur.legs?.[0]?.steps),
         })
       })

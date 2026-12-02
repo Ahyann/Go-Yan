@@ -10,6 +10,7 @@ import { useLockBodyScroll } from '../lib/useLockBodyScroll'
 import { useRumah } from '../lib/useRumah'
 import { useProfilIkon } from '../lib/useProfilIkon'
 import MarkerTitikTurun from './MarkerTitikTurun.jsx'
+import { perkirakanDurasi, waktuDariJam } from '../lib/estimasiWaktu'
 import TimeWheelPicker from './TimeWheelPicker.jsx'
 import { playGoBuka, playGoTutup } from '../lib/sound'
 
@@ -59,7 +60,13 @@ function ikonPin(warna) {
     iconAnchor: [13, 34],
   })
 }
-const PIN_JEMPUT = ikonPin('#E2323F')
+// Titik jemput dibuat bulat (titik awal), tujuan tetap berbentuk pin
+const PIN_JEMPUT = L.divIcon({
+  className: '',
+  html: '<div style="width:18px;height:18px;border-radius:50%;background:#E2323F;border:4px solid #fff;box-shadow:0 0 0 2px #04192A,0 2px 6px rgba(0,0,0,.5);box-sizing:border-box"></div>',
+  iconSize: [18, 18],
+  iconAnchor: [9, 9],
+})
 const PIN_ANTAR = ikonPin('#5ED0FF')
 
 function LihatPosisi({ posisi, sinyal }) {
@@ -253,7 +260,7 @@ export default function GoPopup({ onClose, onSubmit }) {
       .then((d) => {
         const j = d?.routes?.[0]
         if (!j?.geometry?.coordinates?.length) { setRute(null); return }
-        setRute({ garis: j.geometry.coordinates.map(([ln, lt]) => [lt, ln]), jarak: j.distance, durasi: j.duration })
+        setRute({ garis: j.geometry.coordinates.map(([ln, lt]) => [lt, ln]), jarak: j.distance, durasiOsrm: j.duration })
       })
       .catch(() => { if (!kendali.signal.aborted) setRute(null) })
     return () => kendali.abort()
@@ -352,7 +359,9 @@ export default function GoPopup({ onClose, onSubmit }) {
             <LihatPosisi posisi={posisiSaya} sinyal={konfirmasi ? 0 : sinyalLihat} />
           </MapContainer>
           {titikPeta && konfirmasi && (
-            <svg style={s.pin} width="26" height="34" viewBox="0 0 24 32" aria-hidden="true">
+            fokusPeta === 'jemput' ? (
+              <div style={s.bulatTengah} aria-hidden="true" />
+            ) : <svg style={s.pin} width="26" height="34" viewBox="0 0 24 32" aria-hidden="true">
               <path d="M12 31s-10-11-10-18a10 10 0 0 1 20 0c0 7-10 18-10 18z" fill={fokusPeta === 'jemput' ? '#E2323F' : '#5ED0FF'} stroke="#04192A" strokeWidth="2" />
               <circle cx="12" cy="12" r="4" fill="#fff" />
             </svg>
@@ -398,8 +407,9 @@ export default function GoPopup({ onClose, onSubmit }) {
           </div>
 
           {/* Tombol lokasi: menampilkan posisi Fajri di peta sebagai patokan */}
-          <button type="button" className="tekan" style={{ ...s.tombolLive, ...(live ? s.tombolLiveNyala : null) }} onClick={nyalakanLive} aria-pressed={live} aria-label={t.goLihatLokasiku}>
+          <button type="button" className="tekan" style={{ ...s.tombolLive, ...(live ? s.tombolLiveNyala : null) }} onClick={nyalakanLive} aria-pressed={live}>
             {IKON.lokasi}
+            <span>{live ? t.goPosisiAktif : t.goPosisiku}</span>
           </button>
 
           {konfirmasi ? (
@@ -416,7 +426,7 @@ export default function GoPopup({ onClose, onSubmit }) {
             !aktif && (lihatRute ? (
               <div style={s.labelPeta}>
                 <span style={{ color: '#5ED0FF' }}>{rute.jarak >= 1000 ? `${(rute.jarak / 1000).toFixed(1)} KM` : `${Math.round(rute.jarak / 10) * 10} M`}</span>
-                {'  '}{Math.max(1, Math.round(rute.durasi / 60))} {t.ruteMenit}
+                {'  '}~{Math.max(1, Math.round(perkirakanDurasi(rute.durasiOsrm, waktuDariJam(waktu)) / 60))} {t.ruteMenit}
               </div>
             ) : <div style={s.labelPeta}>{labelPeta}</div>)
           )}
@@ -474,10 +484,11 @@ const s = {
   barisNama: { display: 'block', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   ket: { display: 'block', fontSize: 10.5, color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' },
   info: { margin: 0, padding: '10px', fontFamily: PIX, fontSize: 8, letterSpacing: '0.05em', color: 'var(--text-dim)' },
-  tombolLive: { position: 'absolute', right: 10, bottom: 10, zIndex: 600, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', background: GELAP, border: GARIS, color: 'var(--glow-blue)' },
+  tombolLive: { position: 'absolute', right: 10, top: 10, zIndex: 600, height: 38, padding: '0 9px', display: 'flex', alignItems: 'center', gap: 6, background: GELAP, border: GARIS, color: 'var(--glow-blue)', fontFamily: PIX, fontSize: 8, letterSpacing: '0.05em', whiteSpace: 'nowrap', textTransform: 'uppercase' },
+  bulatTengah: { position: 'absolute', left: '50%', top: '50%', width: 20, height: 20, marginLeft: -10, marginTop: -10, borderRadius: '50%', background: '#E2323F', border: '4px solid #fff', boxSizing: 'border-box', boxShadow: '0 0 0 2px #04192A, 0 2px 6px rgba(0,0,0,.5)', zIndex: 500, pointerEvents: 'none' },
   tombolLiveNyala: { background: 'var(--glow-blue)', color: '#04192A', borderColor: 'var(--glow-blue)' },
-  labelPeta: { position: 'absolute', left: 10, bottom: 10, zIndex: 500, maxWidth: 'calc(100% - 74px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', boxSizing: 'border-box', background: 'rgba(1, 42, 64, 0.9)', border: '1px solid rgba(96, 192, 240, 0.5)', color: '#BFE9FF', fontFamily: PIX, fontSize: 9, letterSpacing: '0.05em', padding: '5px 8px 4px', pointerEvents: 'none' },
-  kartuKonfirmasi: { position: 'absolute', left: 10, right: 64, bottom: 10, zIndex: 600, display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px 10px', background: GELAP, borderTop: '2px solid var(--nav-red)', boxShadow: '0 6px 16px rgba(0,0,0,0.4)' },
+  labelPeta: { position: 'absolute', left: 10, bottom: 10, zIndex: 500, maxWidth: 'calc(100% - 20px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', boxSizing: 'border-box', background: 'rgba(1, 42, 64, 0.9)', border: '1px solid rgba(96, 192, 240, 0.5)', color: '#BFE9FF', fontFamily: PIX, fontSize: 9, letterSpacing: '0.05em', padding: '5px 8px 4px', pointerEvents: 'none' },
+  kartuKonfirmasi: { position: 'absolute', left: 10, right: 10, bottom: 10, zIndex: 600, display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px 10px', background: GELAP, borderTop: '2px solid var(--nav-red)', boxShadow: '0 6px 16px rgba(0,0,0,0.4)' },
   konfirmasiJudul: { fontFamily: PIX, fontSize: 7, letterSpacing: '0.05em', color: 'var(--text-dim)' },
   konfirmasiNama: { fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   barisKonfirmasi: { display: 'flex', gap: 6, marginTop: 5 },
