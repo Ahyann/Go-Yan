@@ -481,20 +481,20 @@ button {
 @keyframes foto-lompat { 0% { transform: translateY(14px); filter: brightness(1.8); } 40% { transform: translateY(-10px); } 65% { transform: translateY(2px); } 100% { transform: none; filter: none; } }
 
 /* Transisi popup GO. Masuk: tombol GO di dock melebar jadi "Send to Ahyan" (0-300 ms), header turun, panel waktu naik
-   dari bawah, dan peta ikut naik dari bawah bersama panel (digeser, tidak muncul tiba-tiba). Batal dan kirim memakai urutan yang sama terbalik. Aturan di dalam .gp-buka = keadaan
+   dari bawah, dan peta diam di tempatnya (hanya fade singkat, tidak bergeser atau ditimpa gerakan). Batal dan kirim memakai urutan yang sama terbalik. Aturan di dalam .gp-buka = keadaan
    terbuka; aturan dasar (tanpa .gp-buka) = keadaan tertutup beserta transisi keluarnya. */
 .gp-kepala { transform: translateY(-100%); opacity: 0; transition: transform 0.24s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.18s ease-out; }
-.gp-peta { transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.23, 1, 0.32, 1); }
+.gp-peta { opacity: 0; transition: opacity 0.18s ease-out; }
 .gp-isi { transform: translateY(100%); transition: transform 0.28s cubic-bezier(0.23, 1, 0.32, 1); }
 .gp-dock { background-color: transparent; border-color: transparent !important; transition: none; }
 /* Tombol melebar lewat clip-path (bukan left/right) supaya tidak memicu layout tiap frame. Bentuk awal = tombol GO di dock, miring seperti aslinya. */
 .gp-tombol-luar { clip-path: polygon(calc(100% - 82px) -2px, calc(100% + 3px) -2px, calc(100% - 3px) 52px, calc(100% - 88px) 52px); transition: clip-path 0.3s cubic-bezier(0.23, 1, 0.32, 1) 0.14s; }
-.gp-kepala, .gp-peta, .gp-isi { will-change: transform; }
-.gp-diam .gp-kepala, .gp-diam .gp-peta, .gp-diam .gp-isi { will-change: auto; }
+.gp-kepala, .gp-isi { will-change: transform; }
+.gp-diam .gp-kepala, .gp-diam .gp-isi { will-change: auto; }
 .gp-t1 { opacity: 1; transition: opacity 0.16s ease-out 0.14s; }
 .gp-t2 { opacity: 0; transform: translateY(8px); filter: blur(2px); transition: opacity 0.12s ease-out, transform 0.12s ease-out, filter 0.12s ease-out; }
 .gp-buka .gp-kepala { transform: none; opacity: 1; transition: transform 0.32s cubic-bezier(0.23, 1, 0.32, 1) 0.12s, opacity 0.2s ease-out 0.12s; }
-.gp-buka .gp-peta { transform: none; transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1) 0.14s; }
+.gp-buka .gp-peta { opacity: 1; transition: opacity 0.22s ease-out 0.08s; }
 .gp-buka .gp-isi { transform: none; transition: transform 0.44s cubic-bezier(0.23, 1, 0.32, 1) 0.17s; }
 .gp-buka .gp-tombol-luar { clip-path: polygon(-12px -2px, calc(100% + 12px) -2px, calc(100% + 12px) 52px, -12px 52px); transition: clip-path 0.3s cubic-bezier(0.23, 1, 0.32, 1); }
 .gp-buka .gp-t1 { opacity: 0; transition: opacity 0.12s ease-out; }
