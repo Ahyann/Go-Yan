@@ -4,9 +4,10 @@ import { rtdb } from './firebase'
 import { kirimNotifikasi } from './notifikasi'
 import { rtdbPath } from './demoPath'
 import { useAuth } from '../context/AuthContext.jsx'
+import { mintaIzinKompas } from './useKompas'
 import { mulaiLacakTrip, catatTitikTrip, selesaiLacakTrip } from './bensin'
 
-const JARAK_MINIMUM_METER = 6
+const JARAK_MINIMUM_METER = 3
 
 function jarakMeter(lat1, lng1, lat2, lng2) {
   const R = 6371000
@@ -39,6 +40,7 @@ export function useLokasiSaya() {
       return
     }
     setError('')
+    mintaIzinKompas() // dipanggil dari ketukan tombol, syarat izin kompas di iPhone
     posisiTerakhirRef.current = null
     mulaiLacakTrip() // jarak trip untuk perkiraan bensin
 
@@ -65,7 +67,8 @@ export function useLokasiSaya() {
         setError('Gagal ambil lokasi: ' + err.message)
         setAktif(false)
       },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+      // posisi simpanan lama tidak dipakai, supaya ikon di peta tidak tertinggal
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
     )
     setAktif(true)
     if (!isDemo) {

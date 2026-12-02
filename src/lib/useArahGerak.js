@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { useKompas } from './useKompas'
 
-// Arah gerak motor (derajat, searah jarum jam dari utara) dihitung dari dua posisi berurutan, bukan dari sensor arah
-// HP, karena sensor itu tidak akurat di dalam bodi motor dan butuh izin tambahan. Titik yang terlalu dekat dilewati
-// supaya goyangan GPS saat berhenti tidak memutar-mutar arah.
-const JARAK_MINIMUM_METER = 8
+// Arah motor (derajat, searah jarum jam dari utara). Selagi bergerak dipakai arah dari dua posisi berurutan (sensor
+// kompas mudah terganggu bodi motor); saat diam atau pelan dipakai kompas HP supaya panahnya ikut waktu menghadap ke
+// arah lain. Titik yang terlalu dekat dilewati supaya goyangan GPS saat berhenti tidak memutar-mutar arah.
+const JARAK_MINIMUM_METER = 6
+// Tanpa perpindahan selama ini, motor dianggap diam dan kompas yang dipakai
+const DIAM_SETELAH_MS = 3500
 const RADIUS_BUMI = 6371000
 
 const keRad = (d) => (d * Math.PI) / 180
@@ -27,12 +30,17 @@ export function useArahGerak(posisi) {
   const [arah, setArah] = useState(null)
   const titikRef = useRef(null)
   const arahRef = useRef(null)
+  const [bergerak, setBergerak] = useState(false)
+  const diamRef = useRef(null)
+  const kompas = useKompas()
+  useEffect(() => () => clearTimeout(diamRef.current), [])
 
   useEffect(() => {
     if (!posisi) {
       titikRef.current = null
       arahRef.current = null
       setArah(null)
+      setBergerak(false)
       return
     }
     const titik = titikRef.current
@@ -48,7 +56,11 @@ export function useArahGerak(posisi) {
     titikRef.current = posisi
     arahRef.current = halus
     setArah(halus)
+    setBergerak(true)
+    clearTimeout(diamRef.current)
+    diamRef.current = setTimeout(() => setBergerak(false), DIAM_SETELAH_MS)
   }, [posisi])
 
-  return arah
+  if (!posisi) return null
+  return bergerak ? arah : (kompas ?? arah)
 }

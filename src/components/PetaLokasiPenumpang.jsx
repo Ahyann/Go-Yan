@@ -23,6 +23,7 @@ import MarkerRumah, { MarkerRumahDi } from './MarkerRumah.jsx'
 import KartuNavigasi from './KartuNavigasi.jsx'
 import { useRumahOjek } from '../lib/useRumahOjek'
 import { ArahPeta, TombolArahPeta } from './KendaliArahPeta.jsx'
+import { mintaIzinKompas } from '../lib/useKompas'
 import { useArahGerak } from '../lib/useArahGerak'
 import { bacaSlotChat, EVENT_SLOT_CHAT } from '../lib/slotChat'
 import { useRute, sisaRute } from '../lib/useRute'
@@ -250,6 +251,7 @@ export default function PetaLokasiPenumpang({
   useEffect(() => () => clearTimeout(kabarTimerRef.current), [])
 
   function gantiMode() {
+    mintaIzinKompas()
     const baru = mode === 'utara' ? 'arah' : 'utara'
     modeAsalRef.current = null
     modePetaPilihan = baru
