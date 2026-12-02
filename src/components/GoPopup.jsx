@@ -1,12 +1,14 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { MapContainer, TileLayer, CircleMarker, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet'
+import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { AKSI, TITIK_TURUN } from '../lib/constants'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useLockBodyScroll } from '../lib/useLockBodyScroll'
 import { useRumah } from '../lib/useRumah'
+import { useProfilIkon } from '../lib/useProfilIkon'
 import MarkerTitikTurun from './MarkerTitikTurun.jsx'
 import TimeWheelPicker from './TimeWheelPicker.jsx'
 import { playGoBuka, playGoTutup } from '../lib/sound'
@@ -69,6 +71,14 @@ export default function GoPopup({ onClose, onSubmit }) {
   const { t } = useLanguage()
   const { isDemo } = useAuth()
   const rumah = useRumah()
+  const { ikonFajri } = useProfilIkon()
+  // Posisi Fajri di peta memakai ikon karakternya sendiri
+  const ikonSaya = useMemo(() => L.divIcon({
+    className: '',
+    html: `<img src="/icons/${ikonFajri}" style="width:16px;height:24px;image-rendering:pixelated;pointer-events:none;filter:drop-shadow(0 0 6px #5ED0FF);" />`,
+    iconSize: [16, 24],
+    iconAnchor: [8, 24],
+  }), [ikonFajri])
   useLockBodyScroll()
   useEffect(() => { playGoBuka() }, [])
   const [menutup, setMenutup] = useState(false)
@@ -133,9 +143,15 @@ export default function GoPopup({ onClose, onSubmit }) {
   }
   // Titik yang belum pasti (hasil cari, pin di peta) dikonfirmasi dulu di peta, dan bisa digeser
   function mintaKonfirmasi(kolom, nilai) {
+    const sebelum = nilaiKolom(kolom)
     isi(kolom, nilai)
     batal()
-    setKonfirmasi({ kolom, pusat: nilai.titik })
+    setKonfirmasi({ kolom, pusat: nilai.titik, sebelum })
+  }
+  // Batal konfirmasi: kolom kembali ke isi sebelumnya
+  function batalKonfirmasi() {
+    if (konfirmasi) isi(konfirmasi.kolom, konfirmasi.sebelum)
+    setKonfirmasi(null)
   }
 
   function cari() {
@@ -275,12 +291,7 @@ export default function GoPopup({ onClose, onSubmit }) {
           <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging={false} scrollWheelZoom={Boolean(konfirmasi)} touchZoom={Boolean(konfirmasi)} doubleClickZoom={false}>
             <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${KUNCI}`} maxZoom={22} maxNativeZoom={22} />
             <MarkerTitikTurun label={t.titikTurun} gayaBubble={{}} gayaTeks={{}} />
-            {posisiSaya && (
-              <>
-                <CircleMarker center={posisiSaya} radius={14} pathOptions={{ color: '#5ED0FF', weight: 1, fillColor: '#5ED0FF', fillOpacity: 0.15 }} interactive={false} />
-                <CircleMarker center={posisiSaya} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#2F8BFF', fillOpacity: 1 }} interactive={false} />
-              </>
-            )}
+            {posisiSaya && <Marker position={posisiSaya} icon={ikonSaya} interactive={false} zIndexOffset={400} />}
             <IkutTitik titik={titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={(p) => kolomKonfirmasi && isi(kolomKonfirmasi, { ...nilaiKolom(kolomKonfirmasi), titik: p })} />
             <LihatPosisi posisi={posisiSaya} sinyal={konfirmasi ? 0 : sinyalLihat} />
           </MapContainer>
@@ -340,7 +351,10 @@ export default function GoPopup({ onClose, onSubmit }) {
               <span style={s.konfirmasiJudul}>{t.goKonfirmasiJudul}</span>
               <b style={s.konfirmasiNama}>{nilaiKolom(konfirmasi.kolom).nama}</b>
               <small style={s.ket}>{t.goKonfirmasiInfo}</small>
-              <button type="button" className="tekan" style={s.tombolKonfirmasi} onClick={() => setKonfirmasi(null)}>{t.goKonfirmasi}</button>
+              <div style={s.barisKonfirmasi}>
+                <button type="button" className="tekan" style={s.tombolBatalKonfirmasi} onClick={batalKonfirmasi}>{t.goBatal.toUpperCase()}</button>
+                <button type="button" className="tekan" style={s.tombolKonfirmasi} onClick={() => setKonfirmasi(null)}>{t.goKonfirmasi}</button>
+              </div>
             </div>
           ) : (
             !aktif && <div style={s.labelPeta}>{labelPeta}</div>
@@ -405,7 +419,9 @@ const s = {
   kartuKonfirmasi: { position: 'absolute', left: 10, right: 64, bottom: 10, zIndex: 600, display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px 10px', background: GELAP, borderTop: '2px solid var(--nav-red)', boxShadow: '0 6px 16px rgba(0,0,0,0.4)' },
   konfirmasiJudul: { fontFamily: PIX, fontSize: 7, letterSpacing: '0.05em', color: 'var(--text-dim)' },
   konfirmasiNama: { fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  tombolKonfirmasi: { marginTop: 5, height: 40, background: 'var(--glow-blue)', color: '#04192A', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
+  barisKonfirmasi: { display: 'flex', gap: 6, marginTop: 5 },
+  tombolBatalKonfirmasi: { height: 40, padding: '0 12px', border: GARIS, color: 'var(--text)', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
+  tombolKonfirmasi: { flex: 1, height: 40, background: 'var(--glow-blue)', color: '#04192A', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
   isi: { flexShrink: 0, padding: '12px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12 },
   lbl: { display: 'flex', flexDirection: 'column', gap: 6, fontFamily: MONO, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#B0BAD6' },
   ringkas: { margin: 0, fontSize: 13, lineHeight: 1.45, color: 'var(--text-dim)' },
