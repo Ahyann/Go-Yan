@@ -373,8 +373,6 @@ export default function GoPopup({ onClose, onSubmit }) {
     akhiri(false)
   }
 
-  const nama = (x) => (isDemo ? x.replace(/Ahyan/g, 'Driver') : x)
-  const ringkas = nama(t.goRingkas.replace('{dari}', jemput.nama).replace('{jam}', waktu).replace('{ke}', antar.nama))
   const labelPeta = `${fokusPeta === 'jemput' ? t.goJemputDi : t.goTujuan}: ${nilaiKolom(fokusPeta).nama}`.toUpperCase()
 
   const PINTAS = [
@@ -521,9 +519,8 @@ export default function GoPopup({ onClose, onSubmit }) {
         <div className="gp-isi" style={s.isi}>
           <div style={s.lbl}>
             {t.labelWaktu}
-            <TimeWheelPicker value={waktu} onChange={setWaktu} />
+            <TimeWheelPicker value={waktu} onChange={setWaktu} kecil />
           </div>
-          <p style={s.ringkas}>{ringkas}</p>
         </div>
       </div>
 
@@ -588,9 +585,8 @@ const s = {
   barisKonfirmasi: { display: 'flex', gap: 6, marginTop: 5 },
   tombolBatalKonfirmasi: { height: 40, padding: '0 12px', border: GARIS, color: 'var(--text)', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
   tombolKonfirmasi: { flex: 1, height: 40, background: 'var(--glow-blue)', color: '#04192A', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
-  isi: { flexShrink: 0, background: 'var(--panel)', padding: '12px 16px calc(var(--safe-bottom) + 90px)', display: 'flex', flexDirection: 'column', gap: 12 },
+  isi: { flexShrink: 0, background: 'var(--panel)', padding: '8px 16px calc(var(--safe-bottom) + 84px)', display: 'flex', flexDirection: 'column', gap: 4 },
   lbl: { display: 'flex', flexDirection: 'column', gap: 6, fontFamily: MONO, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#B0BAD6' },
-  ringkas: { margin: 0, fontSize: 13, lineHeight: 1.45, color: 'var(--text-dim)' },
   // Ukuran dan posisi meniru dock di BottomNav.jsx (tinggi 60, tepi 14, tombol 46 di dalamnya)
   dock: { position: 'fixed', left: 14, right: 14, bottom: 'calc(var(--safe-bottom) + 14px)', maxWidth: 452, margin: '0 auto', height: 60, boxSizing: 'border-box', border: '1px solid transparent', zIndex: 2 },
   tombolLuar: { position: 'absolute', top: 6, height: 46 },

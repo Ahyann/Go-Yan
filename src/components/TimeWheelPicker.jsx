@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { playJamTik } from '../lib/sound'
 
-const ITEM_HEIGHT = 44
 const VISIBLE_ROWS = 3
-const CONTAINER_HEIGHT = ITEM_HEIGHT * VISIBLE_ROWS
-const PAD = (CONTAINER_HEIGHT - ITEM_HEIGHT) / 2
+// Ukuran roda: normal (44 px per baris) atau kecil (popup GO, supaya petanya mendapat ruang lebih)
+const UKURAN = {
+  normal: { item: 44, huruf: 26, hurufAktif: 40, titik: 36 },
+  kecil: { item: 30, huruf: 17, hurufAktif: 28, titik: 26 },
+}
 
 const JAM = Array.from({ length: 24 }, (_, i) => i)
 const MENIT = Array.from({ length: 60 }, (_, i) => i)
@@ -14,7 +16,10 @@ const MENIT = Array.from({ length: 60 }, (_, i) => i)
 const SALINAN = 7
 const TENGAH = 3
 
-export default function TimeWheelPicker({ value, onChange }) {
+export default function TimeWheelPicker({ value, onChange, kecil = false }) {
+  const u = UKURAN[kecil ? 'kecil' : 'normal']
+  const ITEM_HEIGHT = u.item
+  const g = gaya(u)
   const [jamAwal, menitAwal] = value.split(':').map(Number)
   const jamRef = useRef(null)
   const menitRef = useRef(null)
@@ -66,20 +71,20 @@ export default function TimeWheelPicker({ value, onChange }) {
   }
 
   return (
-    <div style={s.wrap}>
-      <div className="sudut-cyan" style={s.highlight} />
-      <Kolom listRef={jamRef} data={JAM} aktif={pusat.jam} onScroll={() => handleScroll(jamRef, JAM.length, 'jam')} />
-      <div style={s.titik}>:</div>
-      <Kolom listRef={menitRef} data={MENIT} aktif={pusat.menit} onScroll={() => handleScroll(menitRef, MENIT.length, 'menit')} />
+    <div style={g.wrap}>
+      <div className="sudut-cyan" style={g.highlight} />
+      <Kolom g={g} listRef={jamRef} data={JAM} aktif={pusat.jam} onScroll={() => handleScroll(jamRef, JAM.length, 'jam')} />
+      <div style={g.titik}>:</div>
+      <Kolom g={g} listRef={menitRef} data={MENIT} aktif={pusat.menit} onScroll={() => handleScroll(menitRef, MENIT.length, 'menit')} />
     </div>
   )
 }
 
-function Kolom({ listRef, data, aktif, onScroll }) {
+function Kolom({ g, listRef, data, aktif, onScroll }) {
   return (
-    <div className="no-scrollbar" style={s.kolom} ref={listRef} onScroll={onScroll}>
+    <div className="no-scrollbar" style={g.kolom} ref={listRef} onScroll={onScroll}>
       {Array.from({ length: SALINAN }, () => data).flat().map((n, i) => (
-        <div key={i} style={n === aktif ? s.itemAktif : s.item}>
+        <div key={i} style={n === aktif ? g.itemAktif : g.item}>
           {String(n).padStart(2, '0')}
         </div>
       ))}
@@ -87,7 +92,10 @@ function Kolom({ listRef, data, aktif, onScroll }) {
   )
 }
 
-const s = {
+function gaya({ item: ITEM_HEIGHT, huruf, hurufAktif, titik }) {
+  const CONTAINER_HEIGHT = ITEM_HEIGHT * VISIBLE_ROWS
+  const PAD = (CONTAINER_HEIGHT - ITEM_HEIGHT) / 2
+  return {
   wrap: {
     position: 'relative',
     display: 'flex',
@@ -113,7 +121,7 @@ const s = {
     justifyContent: 'center',
     fontFamily: 'var(--font-judul)',
     letterSpacing: '0.04em',
-    fontSize: 26,
+    fontSize: huruf,
     fontVariantNumeric: 'tabular-nums',
     scrollSnapAlign: 'center',
     color: 'rgba(176, 186, 214, 0.45)',
@@ -126,14 +134,14 @@ const s = {
     justifyContent: 'center',
     fontFamily: 'var(--font-judul)',
     letterSpacing: '0.04em',
-    fontSize: 40,
+    fontSize: hurufAktif,
     fontVariantNumeric: 'tabular-nums',
     scrollSnapAlign: 'center',
     color: '#fff',
     textShadow: '0 0 10px rgba(94, 208, 255, 0.7)',
     transition: 'color 0.12s, font-size 0.12s',
   },
-  titik: { position: 'relative', zIndex: 1, fontFamily: 'var(--font-judul)', fontSize: 36, color: 'var(--glow-blue)', width: 14, textAlign: 'center' },
+  titik: { position: 'relative', zIndex: 1, fontFamily: 'var(--font-judul)', fontSize: titik, color: 'var(--glow-blue)', width: 14, textAlign: 'center' },
   highlight: {
     position: 'absolute',
     left: 0,
@@ -143,4 +151,5 @@ const s = {
     backgroundColor: 'rgba(94, 208, 255, 0.1)',
     pointerEvents: 'none',
   },
+}
 }
