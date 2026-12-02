@@ -4,6 +4,7 @@ import { db } from './firebase'
 import { firestoreId } from './demoPath'
 import { useAuth } from '../context/AuthContext.jsx'
 import { catat } from './debugLog'
+import { RUMAH_FAJRI } from './constants'
 
 // Titik rumah penumpang. Ini alamat pribadi, jadi sengaja tidak ditulis di kode: akun asli mengambilnya dari Firestore
 // `state/tempat` (field `rumah`). Akun demo tidak pernah membacanya.
@@ -52,5 +53,5 @@ export function useRumah() {
   }, [user, isDemo])
 
   if (isDemo) return TITIK_DEMO
-  return TITIK_LOKAL || titik
+  return TITIK_LOKAL || titik || RUMAH_FAJRI
 }

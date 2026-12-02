@@ -28,10 +28,10 @@ export const STATUS_OJEK = [
     piksel: ['#...#...', '##..##..', '###.###.', '########', '###.###.', '##..##..', '#...#...', '........'],
   },
   {
-    id: 'macet', warna: '#FF4C4C', teks: '#FFFFFF',
-    nama: { en: 'Traffic', id: 'Macet' },
-    fajri: { en: 'Traffic jam, Ahyan will be late', id: 'Macet, Ahyan agak telat' },
-    piksel: ['...##...', '...##...', '..####..', '..#..#..', '.##..##.', '.######.', '##.##.##', '########'],
+    id: 'pulang', warna: '#FF7AB6', teks: '#04192A',
+    nama: { en: 'Going home', id: 'Pulang' },
+    fajri: { en: 'Ahyan is heading home', id: 'Ahyan lagi pulang' },
+    piksel: ['...##...', '..####..', '.######.', '########', '.##..##.', '.##..##.', '.######.', '........'],
   },
   {
     id: 'bensin', warna: '#B794F6', teks: '#04192A',

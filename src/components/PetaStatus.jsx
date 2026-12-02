@@ -22,10 +22,14 @@ import { ambilPetaTerakhir, simpanPetaTerakhir } from '../lib/petaTerakhir'
 import BubblePesan, { geserPopupCermin, geserPopupFoto, geserPopupTeksCermin } from './BubblePesan.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import MarkerTitikTurun from './MarkerTitikTurun.jsx'
+import { MarkerRumahDi } from './MarkerRumah.jsx'
+import { useRumahOjek } from '../lib/useRumahOjek'
 import MarkerRumah from './MarkerRumah.jsx'
 import { IkonStatus } from './PilihStatusOjek.jsx'
 import { ambilStatusOjek } from '../lib/statusOjek'
 import { useRuteOjek } from '../lib/useRuteOjek'
+import { sisaRute } from '../lib/useRute'
 
 // Kalimat status untuk Fajri. Akun demo menyebut "Driver", bukan nama asli.
 function teksStatusUntukFajri(status, lang, isDemo) {
@@ -460,6 +464,7 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
   const { isDemo } = useAuth()
   const lokasiOjek = useLokasiOjek()
   const ruteOjek = useRuteOjek()
+  const rumahAhyan = useRumahOjek()
   const lokasiSaya = useLokasiPenumpang()
   const { pesan, hapusPesan } = usePesanOjek()
   const { pesan: pesanSaya, hapusPesan: hapusPesanSaya, kirimPesan: kirimPesanSaya } = usePesanPenumpang()
@@ -608,6 +613,8 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
     [posisiSayaValid, lokasiSaya?.lat, lokasiSaya?.lng]
   )
   const adaPosisiOjek = posisiValid && permintaan?.status === STATUS_PERMINTAAN.DITERIMA
+  // Garis rute dipotong di posisi ojek sekarang, supaya bagian yang sudah dilewati tidak tertinggal
+  const ruteTampil = useMemo(() => sisaRute(ruteOjek, adaPosisiOjek ? posisiOjekMarker : null), [ruteOjek, adaPosisiOjek, posisiOjekMarker])
   // Status yang dipilih ojek di konsolnya; permintaan tanpa status (belum dipilih) tetap memakai kalimat lama
   const statusOjek = permintaan?.statusOjek ? ambilStatusOjek(permintaan.statusOjek) : null
   const markerOfficeRef = useRef(null)
@@ -651,11 +658,11 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
 
   return (
     <div ref={wrapRef} style={s.wrap}>
-      {ruteOjek && (
+      {ruteTampil && (
         <div role="status" style={s.chipRute}>
-          <span style={{ color: '#5ED0FF' }}>{ruteOjek.tujuan === 'office' ? t.ruteKeOffice : t.ruteKeKamu}</span>
-          <span>{ruteOjek.jarak >= 1000 ? `${(ruteOjek.jarak / 1000).toFixed(1)} KM` : `${Math.round(ruteOjek.jarak / 10) * 10} M`}</span>
-          <span>{Math.max(1, Math.round(ruteOjek.durasi / 60))} {t.ruteMenit}</span>
+          <span style={{ color: '#5ED0FF' }}>{ruteTampil.tujuan === 'office' ? t.ruteKeOffice : t.ruteKeKamu}</span>
+          <span>{ruteTampil.jarak >= 1000 ? `${(ruteTampil.jarak / 1000).toFixed(1)} KM` : `${Math.round(ruteTampil.jarak / 10) * 10} M`}</span>
+          <span>{Math.max(1, Math.round(ruteTampil.durasi / 60))} {t.ruteMenit}</span>
         </div>
       )}
       <MapContainer
@@ -689,10 +696,10 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
           url={`https://api.maptiler.com/maps/streets-v4-dark/{ukuran}{z}/{x}/{y}.png?key=${import.meta.env.VITE_MAPTILER_KEY}`}
         />
 
-        {ruteOjek && (
+        {ruteTampil && (
           <>
-            <Polyline positions={ruteOjek.garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
-            <Polyline positions={ruteOjek.garis} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+            <Polyline positions={ruteTampil.garisSisa} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+            <Polyline positions={ruteTampil.garisSisa} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
           </>
         )}
 
@@ -762,7 +769,9 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
           </Popup>
         </Marker>
 
+        <MarkerTitikTurun label={t.titikTurun} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
         <MarkerRumah label={t.yourHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
+        <MarkerRumahDi titik={rumahAhyan} label={isDemo ? t.driverHome : t.ahyanHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} filter="hue-rotate(200deg) saturate(1.3)" />
 
         <Marker
           ref={markerKampusRef}

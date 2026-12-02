@@ -30,7 +30,7 @@ function gayaSlot(slot, bawah) {
   }
 }
 
-export default function KartuMisiOjek({ permintaan, lokasiAktif, mulaiLokasi, berhentiLokasi, onBawah }) {
+export default function KartuMisiOjek({ permintaan, lokasiAktif, mulaiLokasi, berhentiLokasi, onBawah, bawahNavigasi = 0 }) {
   const { t } = useLanguage()
   const { isDemo } = useAuth()
   const { pesan, kirimPesan } = usePesanOjek()
@@ -161,7 +161,7 @@ export default function KartuMisiOjek({ permintaan, lokasiAktif, mulaiLokasi, be
   return (
     <>
       {(kotakTerbuka ? (
-        <div className="chat-buka" style={{ ...s.kotakChat, ...gayaSlot(slotChat, bawahTertutup), transformOrigin: ASAL_TRANSFORM[slotChat] }}>
+        <div className="chat-buka" style={{ ...s.kotakChat, ...gayaSlot(slotChat, bawahTertutup + bawahNavigasi), transformOrigin: ASAL_TRANSFORM[slotChat] }}>
           <div style={s.kotakChatKepala}>
             <span style={s.kotakChatJudul}>{t.judulChat}</span>
             <button className="tekan" style={s.kotakChatX} onClick={() => setChatBuka(false)} aria-expanded="true" aria-label={t.ariaBukaChat}>
@@ -223,7 +223,7 @@ export default function KartuMisiOjek({ permintaan, lokasiAktif, mulaiLokasi, be
             className={seret ? undefined : 'tekan'}
             style={{
               ...s.tombolGelembung,
-              ...gayaSlot(slotChat, bawahTertutup),
+              ...gayaSlot(slotChat, bawahTertutup + bawahNavigasi),
               touchAction: 'none',
               userSelect: 'none',
               WebkitUserSelect: 'none',
@@ -256,7 +256,7 @@ export default function KartuMisiOjek({ permintaan, lokasiAktif, mulaiLokasi, be
                 boxShadow: seret.sorot === slot ? '0 0 14px rgba(94,208,255,0.55)' : 'none',
                 transition: 'background 0.12s, box-shadow 0.12s, border-color 0.12s',
                 pointerEvents: 'none',
-                ...gayaSlot(slot, bawahTertutup),
+                ...gayaSlot(slot, bawahTertutup + bawahNavigasi),
               }}
             >
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" style={{ opacity: seret.sorot === slot ? 1 : 0.35 }}>

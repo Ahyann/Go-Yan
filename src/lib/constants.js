@@ -1,5 +1,10 @@
 export const TARIF_PER_RIDE = 32000
 export const LOKASI_OFFICE = [-6.2146935, 106.8208587]
+// Titik biasa Ahyan menurunkan Fajri dekat kantor, diperkirakan dari tampilan peta (sekitar 150 m dari ikon kantor, ke tenggara)
+export const TITIK_TURUN = [-6.21602, 106.82216]
+// TODO: sementara ditulis di kode; pindahkan ke Firestore (state/tempat) lalu bersihkan riwayat git sebelum repo dibuka
+export const RUMAH_AHYAN = [-6.212139, 106.872278]
+export const RUMAH_FAJRI = [-6.212806, 106.872444]
 export const LOKASI_UPN = [-6.315979, 106.794749]
 
 export const ROLE = {

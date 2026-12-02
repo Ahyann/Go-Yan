@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import L from 'leaflet'
 import { useMap, useMapEvents } from 'react-leaflet'
 
 // Mode peta ojek: UTARA (peta diam, panah di ikon yang berputar) dan ARAH (peta berputar mengikuti arah motor, ikon
@@ -6,9 +7,11 @@ import { useMap, useMapEvents } from 'react-leaflet'
 // kotak yang lebih besar dan diputar dengan CSS (lihat PetaLokasiPenumpang), lalu marker dan popup diputar balik
 // supaya tetap tegak.
 
-// Putar balik semua marker dan popup sebesar sudut peta, dengan titik putar di titik jangkarnya sendiri supaya
-// letaknya terhadap koordinat tidak bergeser.
-function luruskan(wadah, sudut) {
+// Putar balik semua marker dan popup sebesar sudut peta. Marker diputar di titik jangkarnya sendiri. Popup diputar di
+// titik marker pemiliknya (bukan di ujung ekornya sendiri), supaya bubble tetap berada di sisi yang sama dari ikon
+// dan tidak mengitari ikon saat peta berputar.
+function luruskan(map, sudut) {
+  const wadah = map.getContainer()
   const rotasi = sudut ? `${-sudut}deg` : ''
   wadah.querySelectorAll('.leaflet-marker-icon').forEach((el) => {
     const isi = el.firstElementChild
@@ -17,18 +20,21 @@ function luruskan(wadah, sudut) {
     isi.style.transformOrigin = `${-(parseFloat(el.style.marginLeft) || 0)}px ${-(parseFloat(el.style.marginTop) || 0)}px`
     isi.style.rotate = rotasi
   })
-  wadah.querySelectorAll('.leaflet-popup').forEach((popup) => {
-    const badan = popup.querySelector('.leaflet-popup-content-wrapper')
-    const ekor = popup.querySelector('.leaflet-popup-tip-container')
-    // ujung ekor popup (titik yang menunjuk koordinat) ada 19 px di bawah badan popup
-    if (badan) {
-      badan.style.transformOrigin = `${badan.offsetWidth / 2}px ${badan.offsetHeight + 19}px`
-      badan.style.rotate = rotasi
-    }
-    if (ekor) {
-      ekor.style.transformOrigin = '20px 19px'
-      ekor.style.rotate = rotasi
-    }
+  map.eachLayer((layer) => {
+    const el = layer instanceof L.Popup ? layer._container : null
+    if (!el) return
+    // Leaflet menaruh popup di titik marker + jangkar popup, lalu menggeser kotaknya dengan left (setengah lebar) dan
+    // bottom (offset), dengan margin bawah 20 px. Dari situ titik marker di dalam kotak popup dihitung.
+    const jangkar = layer._getAnchor ? layer._getAnchor() : { x: 0, y: 0 }
+    const kiri = parseFloat(el.style.left) || 0
+    const bawah = parseFloat(el.style.bottom) || 0
+    const titikX = -jangkar.x - kiri
+    const titikY = el.offsetHeight + 20 + bawah - jangkar.y
+    ;[el.querySelector('.leaflet-popup-content-wrapper'), el.querySelector('.leaflet-popup-tip-container')].forEach((anak) => {
+      if (!anak) return
+      anak.style.transformOrigin = `${titikX - anak.offsetLeft}px ${titikY - anak.offsetTop}px`
+      anak.style.rotate = rotasi
+    })
   })
 }
 
@@ -50,7 +56,7 @@ export function ArahPeta({ posisi, arah, mode, ikut, onLepasIkut, kendaliRef, pu
     const s = sudutRef.current
     if (putarRef.current) putarRef.current.style.transform = s ? `rotate(${s}deg)` : ''
     if (jarumRef.current) jarumRef.current.style.transform = s ? `rotate(${s}deg)` : ''
-    luruskan(map.getContainer(), s)
+    luruskan(map, s)
   }, [map, putarRef, jarumRef])
 
   const jalankan = useCallback(() => {
@@ -83,7 +89,7 @@ export function ArahPeta({ posisi, arah, mode, ikut, onLepasIkut, kendaliRef, pu
       kendaliRef.current = null
       cancelAnimationFrame(rafRef.current)
       rafRef.current = 0
-      luruskan(map.getContainer(), 0)
+      luruskan(map, 0)
     }
   }, [map, kendaliRef, terapkan])
 

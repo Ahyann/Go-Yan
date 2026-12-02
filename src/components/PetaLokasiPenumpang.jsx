@@ -17,11 +17,14 @@ import BubblePesan, { geserPopupCermin, geserPopupFoto, geserPopupTeksCermin } f
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { LOKASI_OFFICE, LOKASI_UPN } from '../lib/constants'
-import MarkerRumah from './MarkerRumah.jsx'
+import MarkerTitikTurun from './MarkerTitikTurun.jsx'
+import MarkerRumah, { MarkerRumahDi } from './MarkerRumah.jsx'
+import KartuNavigasi from './KartuNavigasi.jsx'
+import { useRumahOjek } from '../lib/useRumahOjek'
 import { ArahPeta, TombolArahPeta } from './KendaliArahPeta.jsx'
 import { useArahGerak } from '../lib/useArahGerak'
 import { bacaSlotChat, EVENT_SLOT_CHAT } from '../lib/slotChat'
-import { useRute } from '../lib/useRute'
+import { useRute, sisaRute } from '../lib/useRute'
 import { useBagikanRute } from '../lib/useBagikanRute'
 import { Polyline } from 'react-leaflet'
 
@@ -162,7 +165,8 @@ export default function PetaLokasiPenumpang({
   bawahTertutup = 0,
   lokasiAktif,
   onToggleLokasi,
-  tujuanRute = null, // 'office' (status Mengantar), 'penumpang' (menuju Fajri), atau null (tanpa rute)
+  tujuanRute = null, // 'office' (status Mengantar), 'rumah' (status Pulang), 'penumpang' (menuju Fajri), atau null (tanpa rute)
+  onBawahNavigasi,
 }) {
   const { t } = useLanguage()
   const { isDemo } = useAuth()
@@ -205,9 +209,13 @@ export default function PetaLokasiPenumpang({
   const [ukuran, setUkuran] = useState({ w: 0, h: 0 })
   const [slotChat, setSlotChat] = useState(bacaSlotChat)
   const arahMotor = useArahGerak(posisiSayaMarker)
-  const titikTujuan = tujuanRute === 'office' ? LOKASI_OFFICE : tujuanRute === 'penumpang' ? posisiPenumpangMarker : null
-  const rute = useRute(isiPenuh ? posisiSayaMarker : null, isiPenuh ? titikTujuan : null)
-  useBagikanRute(isiPenuh ? rute : null, tujuanRute)
+  const rumahSaya = useRumahOjek()
+  const titikTujuan = tujuanRute === 'office' ? LOKASI_OFFICE : tujuanRute === 'rumah' ? rumahSaya : tujuanRute === 'penumpang' ? posisiPenumpangMarker : null
+  const ruteAsli = useRute(isiPenuh ? posisiSayaMarker : null, isiPenuh ? titikTujuan : null)
+  // Garis dipotong di posisi motor, jadi bagian yang sudah dilewati tidak tertinggal di belakang ikon
+  const rute = useMemo(() => sisaRute(ruteAsli, posisiSayaMarker), [ruteAsli, posisiSayaMarker])
+  // Rute pulang ke rumah tidak dibagikan ke Fajri
+  useBagikanRute(isiPenuh && tujuanRute !== 'rumah' ? ruteAsli : null, tujuanRute)
   const putarRef = useRef(null)
   const jarumRef = useRef(null)
   const kendaliRef = useRef(null)
@@ -363,8 +371,8 @@ export default function PetaLokasiPenumpang({
 
         {rute && (
           <>
-            <Polyline positions={rute.garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
-            <Polyline positions={rute.garis} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+            <Polyline positions={rute.garisSisa} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+            <Polyline positions={rute.garisSisa} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
           </>
         )}
 
@@ -434,7 +442,9 @@ export default function PetaLokasiPenumpang({
           </Popup>
         </Marker>
 
+        <MarkerTitikTurun label={t.titikTurun} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
         <MarkerRumah label={isDemo ? t.passengerHome : t.fajriHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
+        {<MarkerRumahDi titik={rumahSaya} label={isDemo ? t.driverHome : t.ahyanHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} filter="hue-rotate(200deg) saturate(1.3)" />}
 
         <Marker
           ref={markerKampusRef}
@@ -459,11 +469,12 @@ export default function PetaLokasiPenumpang({
       </div>
 
       {isiPenuh && rute && (
-        <div role="status" style={s.chipRute}>
-          <span style={{ color: '#5ED0FF' }}>{tujuanRute === 'office' ? t.ruteKeOffice : (isDemo ? t.ruteKePenumpang : t.ruteKeFajri)}</span>
-          <span>{rute.jarak >= 1000 ? `${(rute.jarak / 1000).toFixed(1)} KM` : `${Math.round(rute.jarak / 10) * 10} M`}</span>
-          <span>{Math.max(1, Math.round(rute.durasi / 60))} {t.ruteMenit}</span>
-        </div>
+        <KartuNavigasi
+          rute={rute}
+          labelTujuan={tujuanRute === 'office' ? t.ruteKeOffice : tujuanRute === 'rumah' ? t.ruteKeRumah : (isDemo ? t.ruteKePenumpang : t.ruteKeFajri)}
+          t={t}
+          onBawah={onBawahNavigasi}
+        />
       )}
 
       {isiPenuh && posisiSayaValid && (
