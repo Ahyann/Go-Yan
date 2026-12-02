@@ -90,17 +90,26 @@ const IKON_RUMAH_FAJRI = ikonRumah('')
 const IKON_RUMAH_AHYAN = ikonRumah('hue-rotate(200deg) saturate(1.3)')
 const PIN_ANTAR = ikonPin('#5ED0FF')
 
+// Saat tombol posisi dinyalakan: kalau karakter Fajri tidak terlihat di peta, peta zoom keluar sampai terlihat. Pusat peta
+// tidak bergeser (supaya pin pilihan tetap di tengah), jadi yang diperlukan hanya zoom yang cukup untuk memuat kedua titik.
 function LihatPosisi({ posisi, sinyal }) {
   const map = useMap()
+  const dipakai = useRef(0)
   useEffect(() => {
-    if (sinyal && posisi) map.setView(posisi, Math.max(map.getZoom(), 16), { animate: true })
-  }, [sinyal]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!sinyal || sinyal === dipakai.current || !posisi) return
+    dipakai.current = sinyal
+    if (map.getBounds().pad(-0.12).contains(posisi)) return
+    const pusat = map.getCenter()
+    const bayangan = L.latLng(pusat.lat * 2 - posisi[0], pusat.lng * 2 - posisi[1])
+    const zoom = map.getBoundsZoom(L.latLngBounds([posisi, bayangan]), false, L.point(90, 250))
+    map.setView(pusat, Math.min(zoom, map.getZoom()), { animate: true })
+  }, [sinyal, posisi, map])
   return null
 }
 
 const IKON = {
   lokasi: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="miter" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" /></svg>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z" /><circle cx="12" cy="10" r="2" /></svg>
   ),
   peta: (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z" /><circle cx="12" cy="10" r="2" /></svg>
@@ -420,7 +429,7 @@ export default function GoPopup({ onClose, onSubmit }) {
             {jemput.titik && kolomKonfirmasi !== 'jemput' && !dekatIkon(jemput.titik, adaIkon) && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
             {antar.titik && kolomKonfirmasi !== 'antar' && !dekatIkon(antar.titik, adaIkon) && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
             <IkutTitik titik={lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={saatPinDigeser} />
-            <LihatPosisi posisi={posisiSaya} sinyal={konfirmasi ? 0 : sinyalLihat} />
+            <LihatPosisi posisi={posisiSaya} sinyal={sinyalLihat} />
           </MapContainer>
           {titikPeta && konfirmasi && (
             fokusPeta === 'jemput' ? (
