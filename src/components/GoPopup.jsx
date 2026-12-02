@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, Polyline, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { AKSI, TITIK_TURUN } from '../lib/constants'
@@ -43,6 +43,28 @@ function IkutTitik({ titik, bebas, onGeser, pusatkan }) {
   })
   return null
 }
+
+// Gambar rute jemput ke tujuan dan zoom keluar supaya seluruh jalurnya terlihat, seperti Gojek. Ruang di atas dan bawah
+// disisakan untuk kolom cari dan tombol.
+function PasKeRute({ garis }) {
+  const map = useMap()
+  useEffect(() => {
+    if (!garis?.length) return
+    map.fitBounds(L.latLngBounds(garis), { paddingTopLeft: [24, 120], paddingBottomRight: [24, 60], animate: true, maxZoom: 17 })
+  }, [garis, map])
+  return null
+}
+
+function ikonPin(warna) {
+  return L.divIcon({
+    className: '',
+    html: `<svg width="26" height="34" viewBox="0 0 24 32" style="display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))"><path d="M12 31s-10-11-10-18a10 10 0 0 1 20 0c0 7-10 18-10 18z" fill="${warna}" stroke="#04192A" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#fff"/></svg>`,
+    iconSize: [26, 34],
+    iconAnchor: [13, 34],
+  })
+}
+const PIN_JEMPUT = ikonPin('#E2323F')
+const PIN_ANTAR = ikonPin('#5ED0FF')
 
 function LihatPosisi({ posisi, sinyal }) {
   const map = useMap()
@@ -105,6 +127,7 @@ export default function GoPopup({ onClose, onSubmit }) {
   const [posisiSaya, setPosisiSaya] = useState(null)
   const [sinyalLihat, setSinyalLihat] = useState(0)
   const inputRef = useRef(null)
+  const [rute, setRute] = useState(null) // rute jemput -> tujuan untuk pratinjau
   const kendaliCari = useRef(null)
 
   // Lokasi Fajri sebagai patokan di peta, hanya selama tombolnya menyala dan popup terbuka
@@ -211,6 +234,30 @@ export default function GoPopup({ onClose, onSubmit }) {
     setSinyalLihat((n) => n + 1)
   }
 
+  // Rute pratinjau diambil dari OSRM begitu kedua titik sudah pasti (tidak sedang mengisi kolom atau konfirmasi)
+  const latJ = jemput.titik?.[0]
+  const lngJ = jemput.titik?.[1]
+  const latA = antar.titik?.[0]
+  const lngA = antar.titik?.[1]
+  const siapRute = latJ != null && latA != null && !aktif && !konfirmasi
+  useEffect(() => {
+    if (!siapRute) {
+      setRute(null)
+      return undefined
+    }
+    const kendali = new AbortController()
+    fetch(`https://router.project-osrm.org/route/v1/driving/${lngJ},${latJ};${lngA},${latA}?overview=full&geometries=geojson`, { signal: kendali.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then((d) => {
+        const j = d?.routes?.[0]
+        if (!j?.geometry?.coordinates?.length) { setRute(null); return }
+        setRute({ garis: j.geometry.coordinates.map(([ln, lt]) => [lt, ln]), jarak: j.distance, durasi: j.duration })
+      })
+      .catch(() => { if (!kendali.signal.aborted) setRute(null) })
+    return () => kendali.abort()
+  }, [siapRute, latJ, lngJ, latA, lngA])
+  const lihatRute = Boolean(rute) && siapRute
+
   const kolomKonfirmasi = konfirmasi?.kolom || null
   const fokusPeta = kolomKonfirmasi || aktif || 'jemput'
   const titikPeta = nilaiKolom(fokusPeta).titik
@@ -288,14 +335,23 @@ export default function GoPopup({ onClose, onSubmit }) {
         </div>
 
         <div style={s.peta}>
-          <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging={false} scrollWheelZoom={Boolean(konfirmasi)} touchZoom={Boolean(konfirmasi)} doubleClickZoom={false}>
+          <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging={false} scrollWheelZoom={Boolean(konfirmasi) || lihatRute} touchZoom={Boolean(konfirmasi) || lihatRute} doubleClickZoom={false}>
             <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${KUNCI}`} maxZoom={22} maxNativeZoom={22} />
             <MarkerTitikTurun label={t.titikTurun} gayaBubble={{}} gayaTeks={{}} />
             {posisiSaya && <Marker position={posisiSaya} icon={ikonSaya} interactive={false} zIndexOffset={400} />}
-            <IkutTitik titik={titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={(p) => kolomKonfirmasi && isi(kolomKonfirmasi, { ...nilaiKolom(kolomKonfirmasi), titik: p })} />
+            {lihatRute && (
+              <>
+                <Polyline positions={rute.garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+                <Polyline positions={rute.garis} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+                <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />
+                <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />
+                <PasKeRute garis={rute.garis} />
+              </>
+            )}
+            <IkutTitik titik={lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi) || lihatRute} pusatkan={konfirmasi?.pusat} onGeser={(p) => kolomKonfirmasi && isi(kolomKonfirmasi, { ...nilaiKolom(kolomKonfirmasi), titik: p })} />
             <LihatPosisi posisi={posisiSaya} sinyal={konfirmasi ? 0 : sinyalLihat} />
           </MapContainer>
-          {titikPeta && (
+          {titikPeta && !lihatRute && (
             <svg style={s.pin} width="26" height="34" viewBox="0 0 24 32" aria-hidden="true">
               <path d="M12 31s-10-11-10-18a10 10 0 0 1 20 0c0 7-10 18-10 18z" fill={fokusPeta === 'jemput' ? '#E2323F' : '#5ED0FF'} stroke="#04192A" strokeWidth="2" />
               <circle cx="12" cy="12" r="4" fill="#fff" />
@@ -357,7 +413,12 @@ export default function GoPopup({ onClose, onSubmit }) {
               </div>
             </div>
           ) : (
-            !aktif && <div style={s.labelPeta}>{labelPeta}</div>
+            !aktif && (lihatRute ? (
+              <div style={s.labelPeta}>
+                <span style={{ color: '#5ED0FF' }}>{rute.jarak >= 1000 ? `${(rute.jarak / 1000).toFixed(1)} KM` : `${Math.round(rute.jarak / 10) * 10} M`}</span>
+                {'  '}{Math.max(1, Math.round(rute.durasi / 60))} {t.ruteMenit}
+              </div>
+            ) : <div style={s.labelPeta}>{labelPeta}</div>)
           )}
         </div>
 
