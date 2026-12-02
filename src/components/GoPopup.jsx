@@ -167,14 +167,25 @@ export default function GoPopup({ onClose, onSubmit }) {
     iconAnchor: [8, 24],
   }), [ikonFajri])
   useLockBodyScroll()
-  useEffect(() => { playGoBuka() }, [])
+  // Transisi masuk/keluar: `tampil` menyalakan kelas gp-buka (lihat index.css). Masuk: tombol GO di dock melebar jadi
+  // "Send to Ahyan", lalu panel naik dan peta bergeser ke bingkai baru. Batal dan kirim memakai urutan yang sama terbalik.
+  const [tampil, setTampil] = useState(false)
+  const [siap, setSiap] = useState(false) // tombol kirim baru bisa dipencet setelah transisi masuk selesai
   const [menutup, setMenutup] = useState(false)
-  const tutup = () => {
+  useEffect(() => {
+    playGoBuka()
+    const a = setTimeout(() => setTampil(true), 30)
+    const b = setTimeout(() => setSiap(true), 520)
+    return () => { clearTimeout(a); clearTimeout(b) }
+  }, [])
+  const akhiri = (denganSuara) => {
     if (menutup) return
     setMenutup(true)
-    playGoTutup()
-    setTimeout(onClose, 140)
+    setTampil(false)
+    if (denganSuara) playGoTutup()
+    setTimeout(onClose, 480)
   }
+  const tutup = () => akhiri(true)
   const jamSekarang = new Date().toTimeString().slice(0, 2) + ':00'
   const [waktu, setWaktu] = useState(jamSekarang)
 
@@ -346,7 +357,7 @@ export default function GoPopup({ onClose, onSubmit }) {
   const bisaKirim = Boolean(jemput.titik && antar.titik) && !sama && !konfirmasi
 
   function handleKirim() {
-    if (!bisaKirim) return
+    if (!bisaKirim || menutup) return
     const keTitik = (v) => ({ lat: v.titik[0], lng: v.titik[1] })
     // Aksi dan nama tempat tetap berbentuk lama (Office ke Rumah = jemput di Office, selain itu = antar ke tujuan);
     // titik jemput dan tujuan selalu ikut, supaya peta ojek bisa menggambar rutenya.
@@ -358,6 +369,8 @@ export default function GoPopup({ onClose, onSubmit }) {
       titik: keTitik(jemput),
       titikTujuan: keTitik(antar),
     })
+    // Pesanan langsung dikirim; popup menutup dengan transisi yang sama dengan batal (bunyi kirim dimainkan pemanggil)
+    akhiri(false)
   }
 
   const nama = (x) => (isDemo ? x.replace(/Ahyan/g, 'Driver') : x)
@@ -405,14 +418,14 @@ export default function GoPopup({ onClose, onSubmit }) {
   }
 
   return createPortal(
-    <div className={menutup ? 'go-overlay-tutup-cepat' : 'go-overlay-buka'} data-popup style={s.overlay}>
-      <div className={menutup ? 'go-sheet-tutup-cepat' : 'go-sheet-buka'} style={s.sheet}>
-        <div style={s.kepala}>
+    <div className={tampil ? 'gp gp-buka' : 'gp'} data-popup style={s.overlay}>
+      <div style={s.sheet}>
+        <div className="gp-kepala" style={s.kepala}>
           <span style={s.judul}>GO!</span>
           <button type="button" className="tekan" style={s.tutup} onClick={tutup} aria-label={t.goTutup}>{IKON.x}</button>
         </div>
 
-        <div style={s.peta}>
+        <div className="gp-peta" style={s.peta}>
           <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging scrollWheelZoom="center" touchZoom="center" doubleClickZoom={false}>
             <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${KUNCI}`} maxZoom={22} maxNativeZoom={22} />
             <Marker position={TITIK_TURUN} icon={IKON_OFFICE} interactive={false} zIndexOffset={-100} />
@@ -505,14 +518,21 @@ export default function GoPopup({ onClose, onSubmit }) {
           )}
         </div>
 
-        <div style={s.isi}>
+        <div className="gp-isi" style={s.isi}>
           <div style={s.lbl}>
             {t.labelWaktu}
             <TimeWheelPicker value={waktu} onChange={setWaktu} />
           </div>
           <p style={s.ringkas}>{ringkas}</p>
-          <button className="tekan" style={{ ...s.kirim, opacity: bisaKirim ? 1 : 0.5 }} onClick={handleKirim} disabled={!bisaKirim}>
-            <span style={s.kirimTeks}>{isDemo ? t.kirimKeDriver : t.kirimKeAhyan}</span>
+        </div>
+      </div>
+
+      {/* Pengganti dock bawah: tepat di atas dock asli. Tombol merahnya mulai seukuran tombol GO lalu melebar jadi tombol kirim. */}
+      <div className="gp-dock" style={s.dock}>
+        <div className="gp-tombol-luar" style={s.tombolLuar}>
+          <button type="button" className="tekan gp-kirim" style={{ ...s.kirim, opacity: bisaKirim ? 1 : 0.5 }} onClick={handleKirim} disabled={!bisaKirim || !siap || menutup}>
+            <span className="gp-t1" style={s.kirimT1}>GO!</span>
+            <span className="gp-t2" style={s.kirimT2}>{isDemo ? t.kirimKeDriver : t.kirimKeAhyan}</span>
           </button>
         </div>
       </div>
@@ -527,9 +547,10 @@ const GELAP = 'rgba(1, 26, 41, 0.95)'
 const GARIS = '1px solid rgba(96, 192, 240, 0.4)'
 
 const s = {
-  overlay: { position: 'fixed', inset: 0, background: 'var(--panel)', display: 'flex', justifyContent: 'center', zIndex: 9999 },
-  sheet: { width: '100%', maxWidth: 480, height: '100%', boxSizing: 'border-box', background: 'var(--panel)', display: 'flex', flexDirection: 'column', overflowY: 'hidden', overscrollBehavior: 'contain', paddingBottom: 'env(safe-area-inset-bottom)' },
-  kepala: { flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'max(12px, env(safe-area-inset-top)) 14px 10px', borderBottom: '3px solid var(--nav-red)' },
+  // Latar overlay transparan: selama transisi masuk, halaman Home dan dock asli masih terlihat di belakang.
+  overlay: { position: 'fixed', inset: 0, display: 'flex', justifyContent: 'center', zIndex: 9999 },
+  sheet: { width: '100%', maxWidth: 480, height: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflowY: 'hidden', overscrollBehavior: 'contain' },
+  kepala: { flexShrink: 0, background: 'var(--panel)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'max(12px, env(safe-area-inset-top)) 14px 10px', borderBottom: '3px solid var(--nav-red)' },
   judul: { fontFamily: 'var(--font-judul)', fontSize: 28, letterSpacing: '0.06em', color: '#fff', transform: 'skewX(-8deg)' },
   tutup: { width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)', border: GARIS },
   peta: { flex: 1, minHeight: 300, position: 'relative', borderBottom: GARIS },
@@ -567,9 +588,13 @@ const s = {
   barisKonfirmasi: { display: 'flex', gap: 6, marginTop: 5 },
   tombolBatalKonfirmasi: { height: 40, padding: '0 12px', border: GARIS, color: 'var(--text)', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
   tombolKonfirmasi: { flex: 1, height: 40, background: 'var(--glow-blue)', color: '#04192A', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
-  isi: { flexShrink: 0, padding: '12px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12 },
+  isi: { flexShrink: 0, background: 'var(--panel)', padding: '12px 16px calc(var(--safe-bottom) + 90px)', display: 'flex', flexDirection: 'column', gap: 12 },
   lbl: { display: 'flex', flexDirection: 'column', gap: 6, fontFamily: MONO, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#B0BAD6' },
   ringkas: { margin: 0, fontSize: 13, lineHeight: 1.45, color: 'var(--text-dim)' },
-  kirim: { height: 54, flexShrink: 0, background: 'var(--nav-red)', borderRadius: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  kirimTeks: { display: 'block', transform: 'skewX(-8deg)', fontFamily: 'var(--font-judul)', fontSize: 26, letterSpacing: '0.06em', color: '#fff', textTransform: 'uppercase' },
+  // Ukuran dan posisi meniru dock di BottomNav.jsx (tinggi 60, tepi 14, tombol 46 di dalamnya)
+  dock: { position: 'fixed', left: 14, right: 14, bottom: 'calc(var(--safe-bottom) + 14px)', maxWidth: 452, margin: '0 auto', height: 60, boxSizing: 'border-box', border: '1px solid transparent', zIndex: 2 },
+  tombolLuar: { position: 'absolute', top: 6, height: 46 },
+  kirim: { position: 'relative', display: 'block', width: '100%', height: 46, padding: 0, background: 'var(--nav-red)', border: 0, borderRadius: 0, color: '#fff', transform: 'skewX(-8deg)', overflow: 'hidden', boxShadow: '3px 3px 0 #000, inset 0 -4px 0 rgba(0, 0, 0, 0.28)', fontFamily: 'var(--font-judul)', letterSpacing: '2px' },
+  kirimT1: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: 3, fontSize: 28 },
+  kirimT2: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: 3, fontSize: 22, whiteSpace: 'nowrap', textTransform: 'uppercase' },
 }

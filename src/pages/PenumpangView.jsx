@@ -172,13 +172,12 @@ export default function PenumpangView({
 
   async function handleKirimGo({ aksi, where, waktu, titik, titikTujuan }) {
     playPesanTerkirim()
-    // Popup langsung ditutup tanpa menunggu Firebase: saat app baru dibuka koneksinya masih dingin dan kiriman bisa
-    // makan beberapa detik. Kalau gagal, popup dibuka lagi dengan pesan error.
-    setShowGo(false)
+    // Popup menutup sendiri dengan transisinya tanpa menunggu Firebase: saat app baru dibuka koneksinya masih dingin dan
+    // kiriman bisa makan beberapa detik. Kalau gagal, popup dibuka lagi (setelah transisi tutup selesai) dengan pesan error.
     try {
       await kirimGo({ aksi, where, waktu, titik, titikTujuan })
     } catch (err) {
-      setShowGo(true)
+      setTimeout(() => setShowGo(true), 520)
       console.error('Gagal kirim GO:', err)
       alert('Gagal kirim permintaan: ' + err.message)
     }
