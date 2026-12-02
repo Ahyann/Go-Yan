@@ -32,9 +32,13 @@ function IkutTitik({ titik, bebas, onGeser, pusatkan }) {
   useEffect(() => {
     if (pusatkan) map.setView(pusatkan, 17, { animate: true })
   }, [pusatkan, map])
+  // Hanya geseran tangan yang mengubah titik; pemindahan peta lewat kode (setView) tidak dihitung
+  const digeser = useRef(false)
   useMapEvents({
+    dragstart: () => { digeser.current = true },
     moveend: () => {
-      if (!bebas) return
+      if (!bebas || !digeser.current) return
+      digeser.current = false
       const c = map.getCenter()
       onGeser([c.lat, c.lng])
     },
@@ -96,7 +100,7 @@ function LihatPosisi({ posisi, sinyal }) {
 
 const IKON = {
   lokasi: (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="square" aria-hidden="true"><circle cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="8" /><path d="M12 1v3M12 20v3M1 12h3M20 12h3" /></svg>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="miter" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" /></svg>
   ),
   peta: (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z" /><circle cx="12" cy="10" r="2" /></svg>
@@ -201,36 +205,46 @@ export default function GoPopup({ onClose, onSubmit }) {
   const isi = (kolom, nilai) => (kolom === 'jemput' ? setJemput(nilai) : setAntar(nilai))
   const nilaiKolom = (kolom) => (kolom === 'jemput' ? jemput : antar)
 
+  // Begitu kolom dibuka, pin muncul di tengah peta dan peta langsung bisa digeser untuk memilih titik (tanpa tombol
+  // "pilih di peta"). Kolom tetap bisa diisi lewat ketikan, pintasan, atau hasil cari.
   function buka(kolom) {
+    const sekarang = nilaiKolom(kolom)
     setAktif(kolom)
     setTeks('')
     setHasil(null)
     setGalat('')
-    setKonfirmasi(null)
-    setTimeout(() => inputRef.current?.focus(), 0)
+    setKonfirmasi({ kolom, pusat: sekarang.titik ? [...sekarang.titik] : null, sebelum: sekarang })
   }
-  function batal() {
+  function tutupKolom() {
     kendaliCari.current?.abort()
     setAktif(null)
     setTeks('')
     setHasil(null)
     setMencari(false)
   }
-  function selesai(kolom, nilai) {
-    isi(kolom, nilai)
-    batal()
-  }
-  // Titik yang belum pasti (hasil cari, pin di peta) dikonfirmasi dulu di peta, dan bisa digeser
-  function mintaKonfirmasi(kolom, nilai) {
-    const sebelum = nilaiKolom(kolom)
-    isi(kolom, nilai)
-    batal()
-    setKonfirmasi({ kolom, pusat: nilai.titik, sebelum })
-  }
-  // Batal konfirmasi: kolom kembali ke isi sebelumnya
-  function batalKonfirmasi() {
+  // Batal: kolom kembali ke isi sebelum dibuka
+  function batal() {
     if (konfirmasi) isi(konfirmasi.kolom, konfirmasi.sebelum)
     setKonfirmasi(null)
+    tutupKolom()
+  }
+  function selesai(kolom, nilai) {
+    isi(kolom, nilai)
+    setKonfirmasi(null)
+    tutupKolom()
+  }
+  // Hasil cari dan Lokasiku: peta pindah ke titiknya dan pin bisa digeser lagi sebelum dipakai
+  function mintaKonfirmasi(kolom, nilai) {
+    const sebelum = konfirmasi?.sebelum || nilaiKolom(kolom)
+    isi(kolom, nilai)
+    tutupKolom()
+    setKonfirmasi({ kolom, pusat: [...nilai.titik], sebelum })
+  }
+  // Pin digeser dengan tangan: titiknya jadi titik di peta, namanya diganti alamat oleh useAlamat
+  function saatPinDigeser(p) {
+    if (!konfirmasi) return
+    const kolom = konfirmasi.kolom
+    isi(kolom, { jenis: 'peta', nama: kolom === 'jemput' ? t.goTitikJemputPeta : t.goTitikTujuan, titik: p })
   }
 
   function cari() {
@@ -274,9 +288,6 @@ export default function GoPopup({ onClose, onSubmit }) {
         () => { setMencariLokasi(false); setGalat(t.goLokasiGagal) },
         { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }
       )
-    } else if (jenis === 'peta') {
-      const awal = posisiSaya || nilaiKolom(kolom).titik || TITIK_TURUN
-      mintaKonfirmasi(kolom, { jenis: 'peta', nama: kolom === 'jemput' ? t.goTitikJemputPeta : t.goTitikTujuan, titik: awal })
     }
   }
   function tukar() {
@@ -348,7 +359,6 @@ export default function GoPopup({ onClose, onSubmit }) {
     { jenis: 'office', label: 'Office', ikon: <img src="/icons/office.png" alt="" style={s.ikonGambar} /> },
     { jenis: 'rumah', label: t.goRumah, ikon: <img src="/icons/rumah.png" alt="" style={s.ikonGambar} /> },
     { jenis: 'lokasi', label: t.goLokasiku, ikon: IKON.lokasi },
-    { jenis: 'peta', label: t.goPilihPeta, ikon: IKON.peta },
   ]
 
   const kolomBaris = (kolom) => {
@@ -394,7 +404,7 @@ export default function GoPopup({ onClose, onSubmit }) {
         </div>
 
         <div style={s.peta}>
-          <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging scrollWheelZoom touchZoom doubleClickZoom={false}>
+          <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging scrollWheelZoom="center" touchZoom="center" doubleClickZoom={false}>
             <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${KUNCI}`} maxZoom={22} maxNativeZoom={22} />
             <Marker position={TITIK_TURUN} icon={IKON_OFFICE} interactive={false} zIndexOffset={-100} />
             {rumah && <Marker position={rumah} icon={IKON_RUMAH_FAJRI} interactive={false} zIndexOffset={-100} />}
@@ -409,7 +419,7 @@ export default function GoPopup({ onClose, onSubmit }) {
             )}
             {jemput.titik && kolomKonfirmasi !== 'jemput' && !dekatIkon(jemput.titik, adaIkon) && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
             {antar.titik && kolomKonfirmasi !== 'antar' && !dekatIkon(antar.titik, adaIkon) && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
-            <IkutTitik titik={lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={(p) => kolomKonfirmasi && isi(kolomKonfirmasi, { ...nilaiKolom(kolomKonfirmasi), titik: p })} />
+            <IkutTitik titik={lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={saatPinDigeser} />
             <LihatPosisi posisi={posisiSaya} sinyal={konfirmasi ? 0 : sinyalLihat} />
           </MapContainer>
           {titikPeta && konfirmasi && (
@@ -472,8 +482,8 @@ export default function GoPopup({ onClose, onSubmit }) {
               <b style={s.konfirmasiNama}>{nilaiKolom(konfirmasi.kolom).nama}</b>
               <small style={s.ket}>{t.goKonfirmasiInfo}</small>
               <div style={s.barisKonfirmasi}>
-                <button type="button" className="tekan" style={s.tombolBatalKonfirmasi} onClick={batalKonfirmasi}>{t.goBatal.toUpperCase()}</button>
-                <button type="button" className="tekan" style={s.tombolKonfirmasi} onClick={() => setKonfirmasi(null)}>{t.goKonfirmasi}</button>
+                <button type="button" className="tekan" style={s.tombolBatalKonfirmasi} onClick={batal}>{t.goBatal.toUpperCase()}</button>
+                <button type="button" className="tekan" style={s.tombolKonfirmasi} onClick={() => { setKonfirmasi(null); tutupKolom() }}>{t.goKonfirmasi}</button>
               </div>
             </div>
           ) : (
@@ -527,7 +537,7 @@ const s = {
   tombolCari: { width: 30, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--nav-red)', color: '#fff' },
   tombolX: { width: 28, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)' },
   tukar: { position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--glow-blue)', border: GARIS, background: GELAP },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 3 },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 3 },
   kotak: { minHeight: 58, padding: '5px 2px', background: GELAP, border: GARIS, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, color: 'var(--text)' },
   kotakIkon: { width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0B3A5C', border: GARIS, color: 'var(--glow-blue)' },
   kotakLabel: { fontFamily: PIX, fontSize: 7, letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'center', lineHeight: 1.15 },
