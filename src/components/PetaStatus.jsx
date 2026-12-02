@@ -22,7 +22,6 @@ import { ambilPetaTerakhir, simpanPetaTerakhir } from '../lib/petaTerakhir'
 import BubblePesan, { geserPopupCermin, geserPopupFoto, geserPopupTeksCermin } from './BubblePesan.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
-import MarkerTitikTurun from './MarkerTitikTurun.jsx'
 import { MarkerRumahDi } from './MarkerRumah.jsx'
 import { useRumahOjek } from '../lib/useRumahOjek'
 import MarkerRumah from './MarkerRumah.jsx'
@@ -769,7 +768,6 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
           </Popup>
         </Marker>
 
-        <MarkerTitikTurun label={t.titikTurun} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
         <MarkerRumah label={t.yourHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
         <MarkerRumahDi titik={rumahAhyan} label={isDemo ? t.driverHome : t.ahyanHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} filter="hue-rotate(200deg) saturate(1.3)" />
 

@@ -1,7 +1,8 @@
 export const TARIF_PER_RIDE = 32000
-export const LOKASI_OFFICE = [-6.2146935, 106.8208587]
-// Titik temu di kantor: tempat Fajri biasa dijemput dan diturunkan (6°12'58.3"S 106°49'11.6"E)
-export const TITIK_TURUN = [-6.216194, 106.819889]
+// Ikon Office ditaruh di titik temu: tempat Fajri biasa dijemput dan diturunkan (6°12'58.3"S 106°49'11.6"E), jadi rute
+// dan pesanan ke Office selalu mengarah ke sana.
+export const LOKASI_OFFICE = [-6.216194, 106.819889]
+export const TITIK_TURUN = LOKASI_OFFICE
 // TODO: sementara ditulis di kode; pindahkan ke Firestore (state/tempat) lalu bersihkan riwayat git sebelum repo dibuka
 export const RUMAH_AHYAN = [-6.212139, 106.872278]
 export const RUMAH_FAJRI = [-6.212806, 106.872444]

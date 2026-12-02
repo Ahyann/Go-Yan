@@ -9,7 +9,6 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useLockBodyScroll } from '../lib/useLockBodyScroll'
 import { useRumah } from '../lib/useRumah'
 import { useProfilIkon } from '../lib/useProfilIkon'
-import MarkerTitikTurun from './MarkerTitikTurun.jsx'
 import { perkirakanDurasi, waktuDariJam } from '../lib/estimasiWaktu'
 import TimeWheelPicker from './TimeWheelPicker.jsx'
 import { playGoBuka, playGoTutup } from '../lib/sound'
@@ -66,6 +65,13 @@ const PIN_JEMPUT = L.divIcon({
   html: '<div style="width:18px;height:18px;border-radius:50%;background:#E2323F;border:4px solid #fff;box-shadow:0 0 0 2px #04192A,0 2px 6px rgba(0,0,0,.5);box-sizing:border-box"></div>',
   iconSize: [18, 18],
   iconAnchor: [9, 9],
+})
+// Ikon Office di titik temu, supaya tempatnya selalu terlihat di peta popup
+const IKON_OFFICE = L.divIcon({
+  className: '',
+  html: '<img src="/icons/office.png" alt="" style="width:20px;height:30px;image-rendering:pixelated;pointer-events:none;display:block" />',
+  iconSize: [20, 30],
+  iconAnchor: [10, 30],
 })
 const PIN_ANTAR = ikonPin('#5ED0FF')
 
@@ -376,7 +382,7 @@ export default function GoPopup({ onClose, onSubmit }) {
         <div style={s.peta}>
           <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging scrollWheelZoom touchZoom doubleClickZoom={false}>
             <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${KUNCI}`} maxZoom={22} maxNativeZoom={22} />
-            <MarkerTitikTurun label={t.titikTurun} gayaBubble={{}} gayaTeks={{}} />
+            <Marker position={TITIK_TURUN} icon={IKON_OFFICE} interactive={false} zIndexOffset={-100} />
             {posisiSaya && <Marker position={posisiSaya} icon={ikonSaya} interactive={false} zIndexOffset={400} />}
             {lihatRute && (
               <>

@@ -18,7 +18,6 @@ import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { LOKASI_OFFICE, LOKASI_UPN, TITIK_TURUN } from '../lib/constants'
 import { useRumah } from '../lib/useRumah'
-import MarkerTitikTurun from './MarkerTitikTurun.jsx'
 import MarkerRumah, { MarkerRumahDi } from './MarkerRumah.jsx'
 import KartuNavigasi from './KartuNavigasi.jsx'
 import { useRumahOjek } from '../lib/useRumahOjek'
@@ -468,7 +467,6 @@ export default function PetaLokasiPenumpang({
           </Popup>
         </Marker>
 
-        <MarkerTitikTurun label={t.titikTurun} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
         <MarkerRumah label={isDemo ? t.passengerHome : t.fajriHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
         {[['jemput', titikJemput, PIN_JEMPUT], ['antar', titikAntar, PIN_ANTAR]].map(([kunci, titik, ikon]) => (
           titik && jauhDariTetap(titik, rumahFajri) ? <Marker key={kunci} position={titik} icon={ikon} interactive={false} zIndexOffset={200} /> : null
