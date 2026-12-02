@@ -1,21 +1,76 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { AKSI } from '../lib/constants'
+import { MapContainer, TileLayer, CircleMarker, useMap, useMapEvents } from 'react-leaflet'
+import 'leaflet/dist/leaflet.css'
+import { AKSI, TITIK_TURUN } from '../lib/constants'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useLockBodyScroll } from '../lib/useLockBodyScroll'
+import { useRumah } from '../lib/useRumah'
+import MarkerTitikTurun from './MarkerTitikTurun.jsx'
 import TimeWheelPicker from './TimeWheelPicker.jsx'
 import { playGoBuka, playGoTutup } from '../lib/sound'
 
-const PRESET_LOKASI = ['Office']
+// Popup GO layar penuh, seperti aplikasi ojek: kolom "jemput di mana" dan "antar ke mana" di pojok kiri atas peta.
+// Kolom diisi lewat empat kotak pintasan (Office = titik temu, Rumah, Lokasiku, Pilih di peta) atau pencarian
+// tempat (MapTiler, dijalankan dengan tombol cari). Hasil cari dan "Pilih di peta" masuk ke konfirmasi titik dulu:
+// peta bisa digeser untuk membetulkan pin. Tombol lokasi menampilkan posisi Fajri sebagai patokan.
+// Aksi jemput/antar ditentukan dari isinya supaya bentuk data riwayat tidak berubah.
+const KUNCI = import.meta.env.VITE_MAPTILER_KEY
+
+// Peta kecil mengikuti titik kolom yang sedang diatur. Saat konfirmasi, pusat peta adalah titiknya.
+function IkutTitik({ titik, bebas, onGeser, pusatkan }) {
+  const map = useMap()
+  useEffect(() => {
+    if (titik && !bebas) map.setView(titik, 17, { animate: true })
+  }, [titik, bebas, map])
+  // titik baru saat konfirmasi (hasil cari dipilih): pindahkan peta sekali
+  useEffect(() => {
+    if (pusatkan) map.setView(pusatkan, 17, { animate: true })
+  }, [pusatkan, map])
+  useEffect(() => {
+    if (bebas) map.dragging.enable()
+    else map.dragging.disable()
+  }, [bebas, map])
+  useMapEvents({
+    moveend: () => {
+      if (!bebas) return
+      const c = map.getCenter()
+      onGeser([c.lat, c.lng])
+    },
+  })
+  return null
+}
+
+function LihatPosisi({ posisi, sinyal }) {
+  const map = useMap()
+  useEffect(() => {
+    if (sinyal && posisi) map.setView(posisi, Math.max(map.getZoom(), 16), { animate: true })
+  }, [sinyal]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+
+const IKON = {
+  lokasi: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="square" aria-hidden="true"><circle cx="12" cy="12" r="3" /><circle cx="12" cy="12" r="8" /><path d="M12 1v3M12 20v3M1 12h3M20 12h3" /></svg>
+  ),
+  peta: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z" /><circle cx="12" cy="10" r="2" /></svg>
+  ),
+  cari: (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="M15 15l6 6" /></svg>
+  ),
+  x: (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="square" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+  ),
+}
 
 export default function GoPopup({ onClose, onSubmit }) {
   const { t } = useLanguage()
   const { isDemo } = useAuth()
+  const rumah = useRumah()
   useLockBodyScroll()
   useEffect(() => { playGoBuka() }, [])
-  // Menutup dengan mengetuk di luar pop up. Mengirim GO punya bunyinya sendiri (pesan terkirim).
-  // Animasinya (meluncur turun dan memudar, 0,14 detik) diputar dulu sebelum pop up benar-benar dilepas.
   const [menutup, setMenutup] = useState(false)
   const tutup = () => {
     if (menutup) return
@@ -24,100 +79,284 @@ export default function GoPopup({ onClose, onSubmit }) {
     setTimeout(onClose, 140)
   }
   const jamSekarang = new Date().toTimeString().slice(0, 2) + ':00'
-
-  const [aksi, setAksi] = useState(AKSI.JEMPUT)
-  const [where, setWhere] = useState('Office')
   const [waktu, setWaktu] = useState(jamSekarang)
-  const [showDropdown, setShowDropdown] = useState(false)
-  const inputRef = useRef(null)
 
-  function handleKirim() {
-    const tujuanFinal = where.trim() || 'Office'
-    onSubmit({ aksi, where: tujuanFinal, waktu })
+  const OFFICE = { jenis: 'office', nama: 'Office', titik: TITIK_TURUN }
+  const RUMAH = { jenis: 'rumah', nama: t.goRumah, titik: rumah }
+  const [jemput, setJemput] = useState(RUMAH)
+  const [antar, setAntar] = useState(OFFICE)
+  const [aktif, setAktif] = useState(null) // kolom yang sedang diisi: 'jemput' | 'antar' | null
+  const [teks, setTeks] = useState('')
+  const [hasil, setHasil] = useState(null) // null = belum dicari, [] = tidak ada hasil
+  const [mencari, setMencari] = useState(false)
+  const [konfirmasi, setKonfirmasi] = useState(null) // { kolom, pusat }: pin sedang dikonfirmasi di peta
+  const [galat, setGalat] = useState('')
+  const [live, setLive] = useState(false)
+  const [posisiSaya, setPosisiSaya] = useState(null)
+  const [sinyalLihat, setSinyalLihat] = useState(0)
+  const inputRef = useRef(null)
+  const kendaliCari = useRef(null)
+
+  // Lokasi Fajri sebagai patokan di peta, hanya selama tombolnya menyala dan popup terbuka
+  useEffect(() => {
+    if (!live || !navigator.geolocation) return undefined
+    const id = navigator.geolocation.watchPosition(
+      (p) => setPosisiSaya([p.coords.latitude, p.coords.longitude]),
+      () => { setLive(false); setGalat(t.goLokasiGagal) },
+      { enableHighAccuracy: true, timeout: 15000 }
+    )
+    return () => navigator.geolocation.clearWatch(id)
+  }, [live]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => kendaliCari.current?.abort(), [])
+
+  const isi = (kolom, nilai) => (kolom === 'jemput' ? setJemput(nilai) : setAntar(nilai))
+  const nilaiKolom = (kolom) => (kolom === 'jemput' ? jemput : antar)
+
+  function buka(kolom) {
+    setAktif(kolom)
+    setTeks('')
+    setHasil(null)
+    setGalat('')
+    setKonfirmasi(null)
+    setTimeout(() => inputRef.current?.focus(), 0)
+  }
+  function batal() {
+    kendaliCari.current?.abort()
+    setAktif(null)
+    setTeks('')
+    setHasil(null)
+    setMencari(false)
+  }
+  function selesai(kolom, nilai) {
+    isi(kolom, nilai)
+    batal()
+  }
+  // Titik yang belum pasti (hasil cari, pin di peta) dikonfirmasi dulu di peta, dan bisa digeser
+  function mintaKonfirmasi(kolom, nilai) {
+    isi(kolom, nilai)
+    batal()
+    setKonfirmasi({ kolom, pusat: nilai.titik })
   }
 
-  function pilihPreset(nama) {
-    setWhere(nama)
-    setShowDropdown(false)
-    inputRef.current?.blur()
+  function cari() {
+    const q = teks.trim()
+    if (!q) return
+    kendaliCari.current?.abort()
+    const kendali = new AbortController()
+    kendaliCari.current = kendali
+    setMencari(true)
+    setGalat('')
+    fetch(`https://api.maptiler.com/geocoding/${encodeURIComponent(q)}.json?key=${KUNCI}&country=id&limit=5&proximity=${TITIK_TURUN[1]},${TITIK_TURUN[0]}`, { signal: kendali.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => {
+        setHasil((d.features || []).map((f) => ({ nama: f.text || f.place_name, ket: f.place_name, titik: [f.center[1], f.center[0]] })))
+        setMencari(false)
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError') return
+        setMencari(false)
+        setHasil([])
+        setGalat(t.goCariGagal)
+      })
+  }
+
+  function pilihPintas(kolom, jenis) {
+    if (jenis === 'office') selesai(kolom, OFFICE)
+    else if (jenis === 'rumah') selesai(kolom, RUMAH)
+    else if (jenis === 'lokasi') {
+      setGalat('')
+      if (posisiSaya) {
+        selesai(kolom, { jenis: 'lokasi', nama: t.goLokasiku, titik: posisiSaya })
+        return
+      }
+      navigator.geolocation?.getCurrentPosition(
+        (p) => selesai(kolom, { jenis: 'lokasi', nama: t.goLokasiku, titik: [p.coords.latitude, p.coords.longitude] }),
+        () => setGalat(t.goLokasiGagal),
+        { enableHighAccuracy: true, timeout: 10000 }
+      )
+    } else if (jenis === 'peta') {
+      const awal = posisiSaya || nilaiKolom(kolom).titik || TITIK_TURUN
+      mintaKonfirmasi(kolom, { jenis: 'peta', nama: kolom === 'jemput' ? t.goTitikJemputPeta : t.goTitikTujuan, titik: awal })
+    }
+  }
+  function tukar() {
+    setJemput(antar)
+    setAntar(jemput)
+    setKonfirmasi(null)
+  }
+  function nyalakanLive() {
+    setGalat('')
+    if (live) {
+      setLive(false)
+      setPosisiSaya(null)
+      return
+    }
+    setLive(true)
+    setSinyalLihat((n) => n + 1)
+  }
+
+  const kolomKonfirmasi = konfirmasi?.kolom || null
+  const fokusPeta = kolomKonfirmasi || aktif || 'jemput'
+  const titikPeta = nilaiKolom(fokusPeta).titik
+  const sama = jemput.jenis === antar.jenis && (jemput.jenis === 'office' || jemput.jenis === 'rumah')
+  const bisaKirim = Boolean(jemput.titik && antar.titik) && !sama && !konfirmasi
+
+  function handleKirim() {
+    if (!bisaKirim) return
+    const keTitik = (v) => ({ lat: v.titik[0], lng: v.titik[1] })
+    // Rute biasa tetap disimpan dengan bentuk lama: Office ke Rumah = jemput di Office, X ke Office = antar ke Office
+    if (jemput.jenis === 'office' && antar.jenis === 'rumah') {
+      onSubmit({ aksi: AKSI.JEMPUT, where: 'Office', waktu })
+      return
+    }
+    onSubmit({
+      aksi: AKSI.ANTAR,
+      where: antar.nama,
+      waktu,
+      ...(jemput.jenis !== 'rumah' && jemput.jenis !== 'office' ? { titik: keTitik(jemput) } : {}),
+      ...(antar.jenis !== 'rumah' && antar.jenis !== 'office' ? { titikTujuan: keTitik(antar) } : {}),
+    })
+  }
+
+  const nama = (x) => (isDemo ? x.replace(/Ahyan/g, 'Driver') : x)
+  const ringkas = nama(t.goRingkas.replace('{dari}', jemput.nama).replace('{jam}', waktu).replace('{ke}', antar.nama))
+  const labelPeta = `${fokusPeta === 'jemput' ? t.goJemputDi : t.goTujuan}: ${nilaiKolom(fokusPeta).nama}`.toUpperCase()
+
+  const PINTAS = [
+    { jenis: 'office', label: 'Office', ikon: <img src="/icons/office.png" alt="" style={s.ikonGambar} /> },
+    { jenis: 'rumah', label: t.goRumah, ikon: <img src="/icons/rumah.png" alt="" style={s.ikonGambar} /> },
+    { jenis: 'lokasi', label: t.goLokasiku, ikon: IKON.lokasi },
+    { jenis: 'peta', label: t.goPilihPeta, ikon: IKON.peta },
+  ]
+
+  const kolomBaris = (kolom) => {
+    const v = nilaiKolom(kolom)
+    const sedang = aktif === kolom
+    const warna = kolom === 'jemput' ? '#E2323F' : '#5ED0FF'
+    if (sedang) {
+      return (
+        <form style={{ ...s.kolom, ...s.kolomAktif }} onSubmit={(e) => { e.preventDefault(); cari() }}>
+          <span style={{ ...s.titikWarna, background: warna }} aria-hidden="true" />
+          <input
+            ref={inputRef}
+            className="input-pesan"
+            style={s.input}
+            value={teks}
+            onChange={(e) => setTeks(e.target.value)}
+            placeholder={kolom === 'jemput' ? t.goCariJemput : t.goCariAntar}
+            aria-label={kolom === 'jemput' ? t.goCariJemput : t.goCariAntar}
+            enterKeyHint="search"
+          />
+          <button type="submit" className="tekan" style={s.tombolCari} aria-label={t.goCari}>{IKON.cari}</button>
+          <button type="button" className="tekan" style={s.tombolX} onClick={batal} aria-label={t.goBatal}>{IKON.x}</button>
+        </form>
+      )
+    }
+    return (
+      <div style={{ ...s.kolom, ...(kolomKonfirmasi === kolom ? s.kolomAktif : null) }}>
+        <span style={{ ...s.titikWarna, background: warna }} aria-hidden="true" />
+        <button type="button" style={s.kolomTombol} onClick={() => buka(kolom)}>
+          <small style={s.kolomLabel}>{kolom === 'jemput' ? t.goJemputDi : t.goTujuan}</small>
+          <span style={s.kolomNama}>{v.nama}</span>
+        </button>
+      </div>
+    )
   }
 
   return createPortal(
-    <div className={menutup ? 'go-overlay-tutup-cepat' : 'go-overlay-buka'} data-popup style={s.overlay} onClick={tutup}>
-      <div className={menutup ? 'go-sheet-tutup-cepat' : 'go-sheet-buka'} style={s.sheet} onClick={(e) => e.stopPropagation()}>
-        <div style={s.toggleRow}>
-          <button
-            className={aksi === AKSI.JEMPUT ? 'tekan sudut-cyan' : 'tekan'}
-            style={aksi === AKSI.JEMPUT ? s.toggleActive : s.toggle}
-            onClick={() => setAksi(AKSI.JEMPUT)}
-          >
-            {t.jemput}
-          </button>
-          <button
-            className={aksi === AKSI.ANTAR ? 'tekan sudut-cyan' : 'tekan'}
-            style={aksi === AKSI.ANTAR ? s.toggleActive : s.toggle}
-            onClick={() => setAksi(AKSI.ANTAR)}
-          >
-            {t.antar}
-          </button>
+    <div className={menutup ? 'go-overlay-tutup-cepat' : 'go-overlay-buka'} data-popup style={s.overlay}>
+      <div className={menutup ? 'go-sheet-tutup-cepat' : 'go-sheet-buka'} style={s.sheet}>
+        <div style={s.kepala}>
+          <span style={s.judul}>GO!</span>
+          <button type="button" className="tekan" style={s.tutup} onClick={tutup} aria-label={t.goTutup}>{IKON.x}</button>
         </div>
 
-        <div style={s.label}>
-          <label htmlFor="where-input">{t.labelTujuan}</label>
-          <div style={s.inputWrap}>
-            <input
-              id="where-input"
-              ref={inputRef}
-              style={s.input}
-              value={where}
-              onChange={(e) => setWhere(e.target.value)}
-              onFocus={() => {
-                if (where === 'Office') setWhere('')
-              }}
-              onBlur={() => {
-                if (where.trim() === '') setWhere('Office')
-                window.scrollTo(0, 0)
-                setTimeout(() => window.scrollTo(0, 0), 300)
-              }}
-              placeholder=""
-            />
-            <button
-              type="button"
-              style={s.dropdownBtn}
-              onClick={() => setShowDropdown((v) => !v)}
-              aria-label={t.ariaLokasiTersimpan}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            </button>
+        <div style={s.peta}>
+          <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging={false} scrollWheelZoom={Boolean(konfirmasi)} touchZoom={Boolean(konfirmasi)} doubleClickZoom={false}>
+            <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${KUNCI}`} maxZoom={22} maxNativeZoom={22} />
+            <MarkerTitikTurun label={t.titikTurun} gayaBubble={{}} gayaTeks={{}} />
+            {posisiSaya && (
+              <>
+                <CircleMarker center={posisiSaya} radius={14} pathOptions={{ color: '#5ED0FF', weight: 1, fillColor: '#5ED0FF', fillOpacity: 0.15 }} interactive={false} />
+                <CircleMarker center={posisiSaya} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#2F8BFF', fillOpacity: 1 }} interactive={false} />
+              </>
+            )}
+            <IkutTitik titik={titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={(p) => kolomKonfirmasi && isi(kolomKonfirmasi, { ...nilaiKolom(kolomKonfirmasi), titik: p })} />
+            <LihatPosisi posisi={posisiSaya} sinyal={konfirmasi ? 0 : sinyalLihat} />
+          </MapContainer>
+          {titikPeta && (
+            <svg style={s.pin} width="26" height="34" viewBox="0 0 24 32" aria-hidden="true">
+              <path d="M12 31s-10-11-10-18a10 10 0 0 1 20 0c0 7-10 18-10 18z" fill={fokusPeta === 'jemput' ? '#E2323F' : '#5ED0FF'} stroke="#04192A" strokeWidth="2" />
+              <circle cx="12" cy="12" r="4" fill="#fff" />
+            </svg>
+          )}
 
-            {showDropdown && (
-              <div style={s.dropdownList}>
-                {PRESET_LOKASI.map((nama) => (
-                  <button
-                    key={nama}
-                    type="button"
-                    style={s.dropdownItem}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => pilihPreset(nama)}
-                  >
-                    {nama}
-                  </button>
-                ))}
-              </div>
+          <div style={s.atasPeta}>
+            <div style={s.duaKolom}>
+              {kolomBaris('jemput')}
+              {kolomBaris('antar')}
+              <button type="button" className="tekan" style={s.tukar} onClick={tukar} aria-label={t.goTukar}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4" /></svg>
+              </button>
+            </div>
+
+            {aktif && (
+              <>
+                <div style={s.grid}>
+                  {PINTAS.map((p) => (
+                    <button key={p.jenis} type="button" className="tekan" style={s.kotak} onClick={() => pilihPintas(aktif, p.jenis)}>
+                      <span style={s.kotakIkon}>{p.ikon}</span>
+                      <span style={s.kotakLabel}>{p.label}</span>
+                    </button>
+                  ))}
+                </div>
+                {(mencari || hasil || galat) && (
+                  <div style={s.daftar} role="listbox">
+                    {mencari && <p style={s.info}>{t.goMencari}</p>}
+                    {!mencari && hasil?.length === 0 && !galat && <p style={s.info}>{t.goTidakKetemu}</p>}
+                    {!mencari && hasil?.map((h) => (
+                      <button key={h.ket} type="button" style={s.baris} onClick={() => mintaKonfirmasi(aktif, { jenis: 'cari', nama: h.nama, titik: h.titik })}>
+                        <span style={s.ikonKecil}>{IKON.cari}</span>
+                        <span style={{ minWidth: 0 }}>
+                          <b style={s.barisNama}>{h.nama}</b>
+                          <small style={s.ket}>{h.ket}</small>
+                        </span>
+                      </button>
+                    ))}
+                    {galat && <p style={{ ...s.info, color: '#FF8A8A' }}>{galat}</p>}
+                  </div>
+                )}
+              </>
             )}
           </div>
+
+          {/* Tombol lokasi: menampilkan posisi Fajri di peta sebagai patokan */}
+          <button type="button" className="tekan" style={{ ...s.tombolLive, ...(live ? s.tombolLiveNyala : null) }} onClick={nyalakanLive} aria-pressed={live} aria-label={t.goLihatLokasiku}>
+            {IKON.lokasi}
+          </button>
+
+          {konfirmasi ? (
+            <div style={s.kartuKonfirmasi}>
+              <span style={s.konfirmasiJudul}>{t.goKonfirmasiJudul}</span>
+              <b style={s.konfirmasiNama}>{nilaiKolom(konfirmasi.kolom).nama}</b>
+              <small style={s.ket}>{t.goKonfirmasiInfo}</small>
+              <button type="button" className="tekan" style={s.tombolKonfirmasi} onClick={() => setKonfirmasi(null)}>{t.goKonfirmasi}</button>
+            </div>
+          ) : (
+            !aktif && <div style={s.labelPeta}>{labelPeta}</div>
+          )}
         </div>
 
-        <div style={s.label}>
-          {t.labelWaktu}
-          <TimeWheelPicker value={waktu} onChange={setWaktu} />
+        <div style={s.isi}>
+          <div style={s.lbl}>
+            {t.labelWaktu}
+            <TimeWheelPicker value={waktu} onChange={setWaktu} />
+          </div>
+          <p style={s.ringkas}>{ringkas}</p>
+          <button className="tekan" style={{ ...s.kirim, opacity: bisaKirim ? 1 : 0.5 }} onClick={handleKirim} disabled={!bisaKirim}>
+            <span style={s.kirimTeks}>{isDemo ? t.kirimKeDriver : t.kirimKeAhyan}</span>
+          </button>
         </div>
-
-        <button className="tekan" style={s.kirim} onClick={handleKirim}>
-          <span style={s.kirimTeks}>{isDemo ? t.kirimKeDriver : t.kirimKeAhyan}</span>
-        </button>
       </div>
     </div>,
     document.body
@@ -125,136 +364,51 @@ export default function GoPopup({ onClose, onSubmit }) {
 }
 
 const MONO = 'var(--font-data)'
+const PIX = "'Silkscreen', monospace"
+const GELAP = 'rgba(1, 26, 41, 0.95)'
+const GARIS = '1px solid rgba(96, 192, 240, 0.4)'
 
 const s = {
-  overlay: {
-    position: 'fixed',
-    inset: 0,
-    background: 'rgba(0,0,0,0.65)',
-    display: 'flex',
-    justifyContent: 'center',
-    overflowY: 'auto',
-    WebkitOverflowScrolling: 'touch',
-    overscrollBehavior: 'contain',
-    padding: 'max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom))',
-    zIndex: 9999,
-  },
-  sheet: {
-    margin: 'auto',
-    width: '100%',
-    maxWidth: 400,
-    boxSizing: 'border-box',
-    background: 'var(--panel)',
-    border: '1px solid rgba(96, 192, 240, 0.4)',
-    borderRadius: 0,
-    padding: '20px 18px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 16,
-  },
-  toggleRow: { display: 'flex', gap: 4, background: '#011A29', border: '1px solid rgba(96, 192, 240, 0.4)', padding: 4 },
-  toggle: {
-    flex: 1,
-    height: 40,
-    borderRadius: 0,
-    backgroundColor: 'transparent',
-    color: '#B0BAD6',
-    opacity: 0.7,
-    fontFamily: MONO,
-    fontSize: 12,
-    fontWeight: 700,
-    letterSpacing: '0.14em',
-    textTransform: 'uppercase',
-  },
-  toggleActive: {
-    flex: 1,
-    height: 40,
-    borderRadius: 0,
-    backgroundColor: 'rgba(94, 208, 255, 0.14)',
-    color: 'var(--glow-blue)',
-    fontFamily: MONO,
-    fontSize: 12,
-    fontWeight: 700,
-    letterSpacing: '0.14em',
-    textTransform: 'uppercase',
-  },
-  label: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 6,
-    fontFamily: MONO,
-    fontSize: 10,
-    letterSpacing: '0.14em',
-    textTransform: 'uppercase',
-    color: '#B0BAD6',
-  },
-  inputWrap: { position: 'relative' },
-  dropdownBtn: {
-    position: 'absolute',
-    right: 6,
-    top: '50%',
-    transform: 'translateY(-50%)',
-    width: 32,
-    height: 32,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    color: 'var(--glow-blue)',
-    borderRadius: 0,
-  },
-  dropdownList: {
-    position: 'absolute',
-    top: 'calc(100% + 6px)',
-    left: 0,
-    right: 0,
-    background: '#011A29',
-    border: '1px solid rgba(96, 192, 240, 0.4)',
-    borderRadius: 0,
-    overflow: 'hidden',
-    zIndex: 10,
-  },
-  dropdownItem: {
-    display: 'block',
-    width: '100%',
-    textAlign: 'left',
-    padding: '11px 14px',
-    fontFamily: MONO,
-    fontSize: 14,
-    fontWeight: 700,
-    color: 'var(--text)',
-    background: 'transparent',
-  },
-  input: {
-    width: '100%',
-    boxSizing: 'border-box',
-    height: 46,
-    background: '#011A29',
-    border: '1px solid rgba(96, 192, 240, 0.4)',
-    borderRadius: 0,
-    padding: '0 40px 0 14px',
-    fontFamily: MONO,
-    fontSize: 14,
-    fontWeight: 700,
-    textTransform: 'none',
-    letterSpacing: 'normal',
-    color: 'var(--text)',
-  },
-  kirim: {
-    height: 54,
-    background: 'var(--nav-red)',
-    borderRadius: 0,
-    marginTop: 4,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  kirimTeks: {
-    display: 'block',
-    transform: 'skewX(-8deg)',
-    fontFamily: 'var(--font-judul)',
-    fontSize: 26,
-    letterSpacing: '0.06em',
-    color: '#fff',
-    textTransform: 'uppercase',
-  },
+  overlay: { position: 'fixed', inset: 0, background: 'var(--panel)', display: 'flex', justifyContent: 'center', zIndex: 9999 },
+  sheet: { width: '100%', maxWidth: 480, height: '100%', boxSizing: 'border-box', background: 'var(--panel)', display: 'flex', flexDirection: 'column', overflowY: 'hidden', overscrollBehavior: 'contain', paddingBottom: 'env(safe-area-inset-bottom)' },
+  kepala: { flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'max(12px, env(safe-area-inset-top)) 14px 10px', borderBottom: '3px solid var(--nav-red)' },
+  judul: { fontFamily: 'var(--font-judul)', fontSize: 28, letterSpacing: '0.06em', color: '#fff', transform: 'skewX(-8deg)' },
+  tutup: { width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)', border: GARIS },
+  peta: { flex: 1, minHeight: 300, position: 'relative', borderBottom: GARIS },
+  pin: { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -100%)', zIndex: 500, pointerEvents: 'none' },
+  atasPeta: { position: 'absolute', left: 10, top: 10, zIndex: 600, width: 'min(240px, calc(100% - 20px))', display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 'calc(100% - 20px)' },
+  duaKolom: { position: 'relative', display: 'flex', flexDirection: 'column', gap: 3, paddingRight: 38 },
+  kolom: { display: 'flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 4px 0 8px', background: GELAP, boxShadow: '0 4px 12px rgba(0,0,0,0.35)', border: GARIS, margin: 0 },
+  kolomAktif: { borderColor: 'var(--glow-blue)', boxShadow: 'inset 0 0 0 1px var(--glow-blue)' },
+  titikWarna: { width: 8, height: 8, flexShrink: 0, boxShadow: '0 0 0 2px #04192A' },
+  kolomTombol: { flex: 1, minWidth: 0, minHeight: 38, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center', gap: 1, textAlign: 'left', color: 'var(--text)' },
+  kolomLabel: { fontFamily: PIX, fontSize: 7, letterSpacing: '0.05em', color: 'var(--text-dim)', textTransform: 'uppercase' },
+  kolomNama: { fontSize: 13, fontWeight: 700, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  input: { flex: 1, minWidth: 0, height: 36, background: 'transparent', border: 'none', borderRadius: 0, fontSize: 16, color: 'var(--text)', padding: 0 },
+  tombolCari: { width: 30, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--nav-red)', color: '#fff' },
+  tombolX: { width: 28, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)' },
+  tukar: { position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--glow-blue)', border: GARIS, background: GELAP },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 3 },
+  kotak: { minHeight: 58, padding: '5px 2px', background: GELAP, border: GARIS, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, color: 'var(--text)' },
+  kotakIkon: { width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0B3A5C', border: GARIS, color: 'var(--glow-blue)' },
+  kotakLabel: { fontFamily: PIX, fontSize: 7, letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'center', lineHeight: 1.15 },
+  ikonGambar: { width: 16, height: 16, imageRendering: 'pixelated' },
+  daftar: { display: 'flex', flexDirection: 'column', overflowY: 'auto', background: GELAP, border: GARIS, boxShadow: '0 6px 16px rgba(0,0,0,0.4)' },
+  baris: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '6px 8px', textAlign: 'left', color: 'var(--text)', borderBottom: '1px solid rgba(96, 192, 240, 0.15)' },
+  ikonKecil: { width: 24, height: 24, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0B3A5C', border: GARIS, color: 'var(--glow-blue)' },
+  barisNama: { display: 'block', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  ket: { display: 'block', fontSize: 10.5, color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' },
+  info: { margin: 0, padding: '10px', fontFamily: PIX, fontSize: 8, letterSpacing: '0.05em', color: 'var(--text-dim)' },
+  tombolLive: { position: 'absolute', right: 10, bottom: 10, zIndex: 600, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', background: GELAP, border: GARIS, color: 'var(--glow-blue)' },
+  tombolLiveNyala: { background: 'var(--glow-blue)', color: '#04192A', borderColor: 'var(--glow-blue)' },
+  labelPeta: { position: 'absolute', left: 10, bottom: 10, zIndex: 500, maxWidth: 'calc(100% - 74px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', boxSizing: 'border-box', background: 'rgba(1, 42, 64, 0.9)', border: '1px solid rgba(96, 192, 240, 0.5)', color: '#BFE9FF', fontFamily: PIX, fontSize: 9, letterSpacing: '0.05em', padding: '5px 8px 4px', pointerEvents: 'none' },
+  kartuKonfirmasi: { position: 'absolute', left: 10, right: 64, bottom: 10, zIndex: 600, display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px 10px', background: GELAP, borderTop: '2px solid var(--nav-red)', boxShadow: '0 6px 16px rgba(0,0,0,0.4)' },
+  konfirmasiJudul: { fontFamily: PIX, fontSize: 7, letterSpacing: '0.05em', color: 'var(--text-dim)' },
+  konfirmasiNama: { fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  tombolKonfirmasi: { marginTop: 5, height: 40, background: 'var(--glow-blue)', color: '#04192A', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
+  isi: { flexShrink: 0, padding: '12px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12 },
+  lbl: { display: 'flex', flexDirection: 'column', gap: 6, fontFamily: MONO, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#B0BAD6' },
+  ringkas: { margin: 0, fontSize: 13, lineHeight: 1.45, color: 'var(--text-dim)' },
+  kirim: { height: 54, flexShrink: 0, background: 'var(--nav-red)', borderRadius: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  kirimTeks: { display: 'block', transform: 'skewX(-8deg)', fontFamily: 'var(--font-judul)', fontSize: 26, letterSpacing: '0.06em', color: '#fff', textTransform: 'uppercase' },
 }

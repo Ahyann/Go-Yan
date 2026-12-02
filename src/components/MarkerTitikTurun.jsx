@@ -3,14 +3,12 @@ import { Marker, Popup } from 'react-leaflet'
 import L from 'leaflet'
 import { TITIK_TURUN } from '../lib/constants'
 
-// Penanda titik biasa Fajri diturunkan: cincin kuning bergaya piksel dengan titik di tengah
+// Penanda titik temu: berlian biru kecil dengan denyut pelan (gaya di index.css, .titik-temu)
 const ikonTurun = L.divIcon({
   className: '',
-  html: `<div style="isolation:isolate;width:22px;height:22px;box-sizing:border-box;border:3px solid #FFD23F;background:rgba(4,25,42,0.55);box-shadow:0 0 0 2px #04192A,0 0 10px #FFD23F;display:flex;align-items:center;justify-content:center;pointer-events:none;">
-    <i style="width:6px;height:6px;background:#FFD23F;display:block;"></i>
-  </div>`,
-  iconSize: [22, 22],
-  iconAnchor: [11, 11],
+  html: '<div class="titik-temu"></div>',
+  iconSize: [16, 16],
+  iconAnchor: [8, 8],
   popupAnchor: [46, 4],
 })
 

@@ -1013,3 +1013,10 @@ button:disabled[aria-label="◀"], button:disabled[aria-label="▶"] { opacity: 
 @keyframes kabar-peta-muncul { from { opacity: 0; translate: 0 -6px; } }
 .kabar-peta { animation: kabar-peta-muncul 0.25s cubic-bezier(0.23, 1, 0.32, 1) both; }
 @media (prefers-reduced-motion: reduce) { .recenter-peta, .kabar-peta { animation: none; } }
+
+/* Penanda titik temu di peta: berlian biru dengan denyut pelan */
+.titik-temu { position: relative; width: 16px; height: 16px; pointer-events: none; }
+.titik-temu::before { content: ''; position: absolute; left: 3px; top: 3px; width: 10px; height: 10px; background: var(--glow-blue, #5ED0FF); transform: rotate(45deg); box-shadow: 0 0 0 2px #04192A; }
+.titik-temu::after { content: ''; position: absolute; inset: -2px; border: 1px solid var(--glow-blue, #5ED0FF); transform: rotate(45deg); animation: titik-temu-denyut 1.8s ease-out infinite; }
+@keyframes titik-temu-denyut { from { opacity: 0.9; transform: rotate(45deg) scale(0.6); } to { opacity: 0; transform: rotate(45deg) scale(1.6); } }
+@media (prefers-reduced-motion: reduce) { .titik-temu::after { animation: none; opacity: 0.5; } }

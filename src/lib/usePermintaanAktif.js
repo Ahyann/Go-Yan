@@ -84,7 +84,7 @@ export function usePermintaanAktif() {
     return () => clearTimeout(id)
   }, [permintaan, REF])
 
-  async function kirimGo({ aksi, where, waktu }) {
+  async function kirimGo({ aksi, where, waktu, titik, titikTujuan }) {
     // Pembersihan chat lama jalan bersamaan dengan pembuatan permintaan (bukan satu per satu), supaya kartu
     // Spiderman langsung muncul dan tidak menunggu dua penghapusan lewat jaringan dulu.
     const bersih = bersihkanSemuaPesan(isDemo).catch(() => {})
@@ -92,6 +92,9 @@ export function usePermintaanAktif() {
       aksi,
       where,
       waktu,
+      // titik jemput khusus (lokasi sekarang atau pin di peta); Office dan Rumah tidak membawanya
+      ...(titik ? { titik } : {}),
+      ...(titikTujuan ? { titikTujuan } : {}),
       status: STATUS_PERMINTAAN.MENUNGGU,
       dibuatPada: Date.now(),
     })
