@@ -30,10 +30,6 @@ function IkutTitik({ titik, bebas, onGeser, pusatkan }) {
   useEffect(() => {
     if (pusatkan) map.setView(pusatkan, 17, { animate: true })
   }, [pusatkan, map])
-  useEffect(() => {
-    if (bebas) map.dragging.enable()
-    else map.dragging.disable()
-  }, [bebas, map])
   useMapEvents({
     moveend: () => {
       if (!bebas) return
@@ -124,6 +120,7 @@ export default function GoPopup({ onClose, onSubmit }) {
   const [konfirmasi, setKonfirmasi] = useState(null) // { kolom, pusat }: pin sedang dikonfirmasi di peta
   const [galat, setGalat] = useState('')
   const [live, setLive] = useState(false)
+  const [mencariLokasi, setMencariLokasi] = useState(false)
   const [posisiSaya, setPosisiSaya] = useState(null)
   const [sinyalLihat, setSinyalLihat] = useState(0)
   const inputRef = useRef(null)
@@ -204,14 +201,19 @@ export default function GoPopup({ onClose, onSubmit }) {
     else if (jenis === 'rumah') selesai(kolom, RUMAH)
     else if (jenis === 'lokasi') {
       setGalat('')
+      const pakai = (titik) => {
+        setMencariLokasi(false)
+        mintaKonfirmasi(kolom, { jenis: 'lokasi', nama: t.goLokasiku, titik })
+      }
       if (posisiSaya) {
-        selesai(kolom, { jenis: 'lokasi', nama: t.goLokasiku, titik: posisiSaya })
+        pakai(posisiSaya)
         return
       }
+      setMencariLokasi(true)
       navigator.geolocation?.getCurrentPosition(
-        (p) => selesai(kolom, { jenis: 'lokasi', nama: t.goLokasiku, titik: [p.coords.latitude, p.coords.longitude] }),
-        () => setGalat(t.goLokasiGagal),
-        { enableHighAccuracy: true, timeout: 10000 }
+        (p) => pakai([p.coords.latitude, p.coords.longitude]),
+        () => { setMencariLokasi(false); setGalat(t.goLokasiGagal) },
+        { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 }
       )
     } else if (jenis === 'peta') {
       const awal = posisiSaya || nilaiKolom(kolom).titik || TITIK_TURUN
@@ -333,7 +335,7 @@ export default function GoPopup({ onClose, onSubmit }) {
         </div>
 
         <div style={s.peta}>
-          <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging={false} scrollWheelZoom={Boolean(konfirmasi) || lihatRute} touchZoom={Boolean(konfirmasi) || lihatRute} doubleClickZoom={false}>
+          <MapContainer center={titikPeta || TITIK_TURUN} zoom={17} style={{ height: '100%', width: '100%' }} zoomControl={false} attributionControl={false} dragging scrollWheelZoom touchZoom doubleClickZoom={false}>
             <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${KUNCI}`} maxZoom={22} maxNativeZoom={22} />
             <MarkerTitikTurun label={t.titikTurun} gayaBubble={{}} gayaTeks={{}} />
             {posisiSaya && <Marker position={posisiSaya} icon={ikonSaya} interactive={false} zIndexOffset={400} />}
@@ -341,15 +343,15 @@ export default function GoPopup({ onClose, onSubmit }) {
               <>
                 <Polyline positions={rute.garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
                 <Polyline positions={rute.garis} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
-                <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />
-                <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />
                 <PasKeRute garis={rute.garis} />
               </>
             )}
-            <IkutTitik titik={lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi) || lihatRute} pusatkan={konfirmasi?.pusat} onGeser={(p) => kolomKonfirmasi && isi(kolomKonfirmasi, { ...nilaiKolom(kolomKonfirmasi), titik: p })} />
+            {jemput.titik && kolomKonfirmasi !== 'jemput' && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
+            {antar.titik && kolomKonfirmasi !== 'antar' && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
+            <IkutTitik titik={lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={(p) => kolomKonfirmasi && isi(kolomKonfirmasi, { ...nilaiKolom(kolomKonfirmasi), titik: p })} />
             <LihatPosisi posisi={posisiSaya} sinyal={konfirmasi ? 0 : sinyalLihat} />
           </MapContainer>
-          {titikPeta && !lihatRute && (
+          {titikPeta && konfirmasi && (
             <svg style={s.pin} width="26" height="34" viewBox="0 0 24 32" aria-hidden="true">
               <path d="M12 31s-10-11-10-18a10 10 0 0 1 20 0c0 7-10 18-10 18z" fill={fokusPeta === 'jemput' ? '#E2323F' : '#5ED0FF'} stroke="#04192A" strokeWidth="2" />
               <circle cx="12" cy="12" r="4" fill="#fff" />
@@ -375,9 +377,9 @@ export default function GoPopup({ onClose, onSubmit }) {
                     </button>
                   ))}
                 </div>
-                {(mencari || hasil || galat) && (
+                {(mencari || mencariLokasi || hasil || galat) && (
                   <div style={s.daftar} role="listbox">
-                    {mencari && <p style={s.info}>{t.goMencari}</p>}
+                    {(mencari || mencariLokasi) && <p style={s.info}>{mencariLokasi ? t.goMencariLokasi : t.goMencari}</p>}
                     {!mencari && hasil?.length === 0 && !galat && <p style={s.info}>{t.goTidakKetemu}</p>}
                     {!mencari && hasil?.map((h) => (
                       <button key={h.ket} type="button" style={s.baris} onClick={() => mintaKonfirmasi(aktif, { jenis: 'cari', nama: h.nama, titik: h.titik })}>
