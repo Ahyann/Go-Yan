@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { STATUS_PERMINTAAN, AKSI, LOKASI_OFFICE, LOKASI_UPN } from '../lib/constants'
@@ -25,6 +25,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import MarkerRumah from './MarkerRumah.jsx'
 import { IkonStatus } from './PilihStatusOjek.jsx'
 import { ambilStatusOjek } from '../lib/statusOjek'
+import { useRuteOjek } from '../lib/useRuteOjek'
 
 // Kalimat status untuk Fajri. Akun demo menyebut "Driver", bukan nama asli.
 function teksStatusUntukFajri(status, lang, isDemo) {
@@ -458,6 +459,7 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
   }, [mendarat])
   const { isDemo } = useAuth()
   const lokasiOjek = useLokasiOjek()
+  const ruteOjek = useRuteOjek()
   const lokasiSaya = useLokasiPenumpang()
   const { pesan, hapusPesan } = usePesanOjek()
   const { pesan: pesanSaya, hapusPesan: hapusPesanSaya, kirimPesan: kirimPesanSaya } = usePesanPenumpang()
@@ -649,6 +651,13 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
 
   return (
     <div ref={wrapRef} style={s.wrap}>
+      {ruteOjek && (
+        <div role="status" style={s.chipRute}>
+          <span style={{ color: '#5ED0FF' }}>{ruteOjek.tujuan === 'office' ? t.ruteKeOffice : t.ruteKeKamu}</span>
+          <span>{ruteOjek.jarak >= 1000 ? `${(ruteOjek.jarak / 1000).toFixed(1)} KM` : `${Math.round(ruteOjek.jarak / 10) * 10} M`}</span>
+          <span>{Math.max(1, Math.round(ruteOjek.durasi / 60))} {t.ruteMenit}</span>
+        </div>
+      )}
       <MapContainer
         ref={mapRef}
         center={posisiAwal.center}
@@ -679,6 +688,13 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
           updateWhenZooming={false}
           url={`https://api.maptiler.com/maps/streets-v4-dark/{ukuran}{z}/{x}/{y}.png?key=${import.meta.env.VITE_MAPTILER_KEY}`}
         />
+
+        {ruteOjek && (
+          <>
+            <Polyline positions={ruteOjek.garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+            <Polyline positions={ruteOjek.garis} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+          </>
+        )}
 
         {adaPosisiOjek && (
           <>
@@ -991,6 +1007,7 @@ function TeksTab({ teks, ulangMs }) {
 }
 
 const s = {
+  chipRute: { position: 'absolute', zIndex: 1000, left: 14, top: 74, display: 'flex', gap: 8, alignItems: 'center', background: 'rgba(1, 42, 64, 0.88)', border: '1px solid rgba(96, 192, 240, 0.5)', color: '#BFE9FF', fontFamily: "'Silkscreen', monospace", fontSize: 9, letterSpacing: '0.05em', padding: '4px 8px 3px', whiteSpace: 'nowrap', pointerEvents: 'none' },
   wrap: { position: 'absolute', inset: 0 },
   map: { height: '100%', width: '100%' },
   overlay: {

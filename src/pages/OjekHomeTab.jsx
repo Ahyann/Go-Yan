@@ -219,6 +219,7 @@ export default function OjekHomeTab({ slotKonsol, putaranMasuk = 0,
             teksKosong={teksKosongPeta}
             isiPenuh
             bawahTertutup={bawahKartu}
+            tujuanRute={sedangJalan && permintaan && !misiSelesai ? (permintaan.statusOjek === 'antar' ? 'office' : 'penumpang') : null}
           />
           <div aria-hidden="true" style={s.garisDalamPeta} />
           {!lewatiSplash && <SplashLabaLaba ukuran={10} />}

@@ -21,6 +21,9 @@ import MarkerRumah from './MarkerRumah.jsx'
 import { ArahPeta, TombolArahPeta } from './KendaliArahPeta.jsx'
 import { useArahGerak } from '../lib/useArahGerak'
 import { bacaSlotChat, EVENT_SLOT_CHAT } from '../lib/slotChat'
+import { useRute } from '../lib/useRute'
+import { useBagikanRute } from '../lib/useBagikanRute'
+import { Polyline } from 'react-leaflet'
 
 const PUSAT_DEFAULT = [-6.2088, 106.8456]
 // Ukuran dan jarak tombol kontrol, hampir sama dengan peta di akun Fajri tapi sedikit lebih kecil.
@@ -159,6 +162,7 @@ export default function PetaLokasiPenumpang({
   bawahTertutup = 0,
   lokasiAktif,
   onToggleLokasi,
+  tujuanRute = null, // 'office' (status Mengantar), 'penumpang' (menuju Fajri), atau null (tanpa rute)
 }) {
   const { t } = useLanguage()
   const { isDemo } = useAuth()
@@ -201,6 +205,9 @@ export default function PetaLokasiPenumpang({
   const [ukuran, setUkuran] = useState({ w: 0, h: 0 })
   const [slotChat, setSlotChat] = useState(bacaSlotChat)
   const arahMotor = useArahGerak(posisiSayaMarker)
+  const titikTujuan = tujuanRute === 'office' ? LOKASI_OFFICE : tujuanRute === 'penumpang' ? posisiPenumpangMarker : null
+  const rute = useRute(isiPenuh ? posisiSayaMarker : null, isiPenuh ? titikTujuan : null)
+  useBagikanRute(isiPenuh ? rute : null, tujuanRute)
   const putarRef = useRef(null)
   const jarumRef = useRef(null)
   const kendaliRef = useRef(null)
@@ -354,6 +361,13 @@ export default function PetaLokasiPenumpang({
           url={`https://api.maptiler.com/maps/streets-v4-dark/{ukuran}{z}/{x}/{y}.png?key=${import.meta.env.VITE_MAPTILER_KEY}`}
         />
 
+        {rute && (
+          <>
+            <Polyline positions={rute.garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+            <Polyline positions={rute.garis} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+          </>
+        )}
+
         {posisiValid && (
           <>
             <GeserKePosisi lat={lokasi.lat} lng={lokasi.lng} />
@@ -444,6 +458,14 @@ export default function PetaLokasiPenumpang({
       </MapContainer>
       </div>
 
+      {isiPenuh && rute && (
+        <div role="status" style={s.chipRute}>
+          <span style={{ color: '#5ED0FF' }}>{tujuanRute === 'office' ? t.ruteKeOffice : (isDemo ? t.ruteKePenumpang : t.ruteKeFajri)}</span>
+          <span>{rute.jarak >= 1000 ? `${(rute.jarak / 1000).toFixed(1)} KM` : `${Math.round(rute.jarak / 10) * 10} M`}</span>
+          <span>{Math.max(1, Math.round(rute.durasi / 60))} {t.ruteMenit}</span>
+        </div>
+      )}
+
       {isiPenuh && posisiSayaValid && (
         <TombolArahPeta
           mode={mode}
@@ -463,6 +485,7 @@ export default function PetaLokasiPenumpang({
 }
 
 const s = {
+  chipRute: { position: 'absolute', zIndex: 1000, left: 12, top: 50, display: 'flex', gap: 8, alignItems: 'center', background: 'rgba(1, 42, 64, 0.88)', border: '1px solid rgba(96, 192, 240, 0.5)', color: '#BFE9FF', fontFamily: "'Silkscreen', monospace", fontSize: 9, letterSpacing: '0.05em', padding: '4px 8px 3px', whiteSpace: 'nowrap', pointerEvents: 'none' },
   wrap: {
     position: 'relative',
     height: 420,
