@@ -23,14 +23,14 @@ import { playGoBuka, playGoTutup } from '../lib/sound'
 const KUNCI = import.meta.env.VITE_MAPTILER_KEY
 
 // Peta kecil mengikuti titik kolom yang sedang diatur. Saat konfirmasi, pusat peta adalah titiknya.
-function IkutTitik({ titik, bebas, onGeser, pusatkan }) {
+function IkutTitik({ titik, bebas, onGeser, pusatkan, animasi }) {
   const map = useMap()
   useEffect(() => {
-    if (titik && !bebas) map.setView(titik, 17, { animate: true })
+    if (titik && !bebas) map.setView(titik, 17, { animate: animasi })
   }, [titik, bebas, map])
   // titik baru saat konfirmasi (hasil cari dipilih): pindahkan peta sekali
   useEffect(() => {
-    if (pusatkan) map.setView(pusatkan, 17, { animate: true })
+    if (pusatkan) map.setView(pusatkan, 17, { animate: animasi })
   }, [pusatkan, map])
   // Hanya geseran tangan yang mengubah titik; pemindahan peta lewat kode (setView) tidak dihitung
   const digeser = useRef(false)
@@ -48,11 +48,11 @@ function IkutTitik({ titik, bebas, onGeser, pusatkan }) {
 
 // Gambar rute jemput ke tujuan dan zoom keluar supaya seluruh jalurnya terlihat, seperti Gojek. Ruang di atas dan bawah
 // disisakan untuk kolom cari dan tombol.
-function PasKeRute({ garis }) {
+function PasKeRute({ garis, animasi }) {
   const map = useMap()
   useEffect(() => {
     if (!garis?.length) return
-    map.fitBounds(L.latLngBounds(garis), { paddingTopLeft: [24, 120], paddingBottomRight: [24, 60], animate: true, maxZoom: 17 })
+    map.fitBounds(L.latLngBounds(garis), { paddingTopLeft: [24, 120], paddingBottomRight: [24, 60], animate: animasi, maxZoom: 17 })
   }, [garis, map])
   return null
 }
@@ -174,9 +174,11 @@ export default function GoPopup({ onClose, onSubmit }) {
   const [menutup, setMenutup] = useState(false)
   useEffect(() => {
     playGoBuka()
-    const a = setTimeout(() => setTampil(true), 30)
-    const b = setTimeout(() => setSiap(true), 520)
-    return () => { clearTimeout(a); clearTimeout(b) }
+    // Animasi baru mulai setelah dua frame, supaya biaya memasang peta tidak memotong gerakan awal
+    let r2 = 0
+    const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setTampil(true)) })
+    const b = setTimeout(() => setSiap(true), 620)
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(b) }
   }, [])
   const akhiri = (denganSuara) => {
     if (menutup) return
@@ -416,7 +418,7 @@ export default function GoPopup({ onClose, onSubmit }) {
   }
 
   return createPortal(
-    <div className={tampil ? 'gp gp-buka' : 'gp'} data-popup style={s.overlay}>
+    <div className={`gp${tampil ? ' gp-buka' : ''}${siap && !menutup ? ' gp-diam' : ''}`} data-popup style={s.overlay}>
       <div style={s.sheet}>
         <div className="gp-kepala" style={s.kepala}>
           <span style={s.judul}>GO!</span>
@@ -434,12 +436,12 @@ export default function GoPopup({ onClose, onSubmit }) {
               <>
                 <Polyline positions={rute.garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
                 <Polyline positions={rute.garis} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
-                <PasKeRute garis={rute.garis} />
+                <PasKeRute garis={rute.garis} animasi={siap} />
               </>
             )}
             {jemput.titik && kolomKonfirmasi !== 'jemput' && !dekatIkon(jemput.titik, adaIkon) && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
             {antar.titik && kolomKonfirmasi !== 'antar' && !dekatIkon(antar.titik, adaIkon) && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
-            <IkutTitik titik={lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={saatPinDigeser} />
+            <IkutTitik animasi={siap} titik={lihatRute ? null : titikPeta} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={saatPinDigeser} />
             <LihatPosisi posisi={posisiSaya} sinyal={sinyalLihat} />
           </MapContainer>
           {titikPeta && konfirmasi && (
@@ -519,7 +521,8 @@ export default function GoPopup({ onClose, onSubmit }) {
         <div className="gp-isi" style={s.isi}>
           <div style={s.lbl}>
             {t.labelWaktu}
-            <TimeWheelPicker value={waktu} onChange={setWaktu} kecil />
+            {/* Roda jam (588 baris) dipasang setelah transisi masuk selesai; sebelumnya diganti kotak kosong setinggi roda */}
+            {siap ? <TimeWheelPicker value={waktu} onChange={setWaktu} kecil /> : <div style={{ height: 90 }} />}
           </div>
         </div>
       </div>
@@ -589,8 +592,8 @@ const s = {
   lbl: { display: 'flex', flexDirection: 'column', gap: 6, fontFamily: MONO, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#B0BAD6' },
   // Ukuran dan posisi meniru dock di BottomNav.jsx (tinggi 60, tepi 14, tombol 46 di dalamnya)
   dock: { position: 'fixed', left: 14, right: 14, bottom: 'calc(var(--safe-bottom) + 14px)', maxWidth: 452, margin: '0 auto', height: 60, boxSizing: 'border-box', border: '1px solid transparent', zIndex: 2 },
-  tombolLuar: { position: 'absolute', top: 6, height: 46 },
+  tombolLuar: { position: 'absolute', top: 6, left: 5, right: 5, height: 46 },
   kirim: { position: 'relative', display: 'block', width: '100%', height: 46, padding: 0, background: 'var(--nav-red)', border: 0, borderRadius: 0, color: '#fff', transform: 'skewX(-8deg)', overflow: 'hidden', boxShadow: '3px 3px 0 #000, inset 0 -4px 0 rgba(0, 0, 0, 0.28)', fontFamily: 'var(--font-judul)', letterSpacing: '2px' },
-  kirimT1: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: 3, fontSize: 28 },
+  kirimT1: { position: 'absolute', top: 0, bottom: 0, left: 'calc(100% - 85px)', right: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: 3, fontSize: 28 },
   kirimT2: { position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingBottom: 3, fontSize: 22, whiteSpace: 'nowrap', textTransform: 'uppercase' },
 }
