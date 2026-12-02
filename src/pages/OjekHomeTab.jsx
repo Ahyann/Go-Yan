@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import JamKonsol from '../components/JamKonsol.jsx'
 import { STATUS_PERMINTAAN, AKSI, TARIF_PER_RIDE } from '../lib/constants'
@@ -10,6 +10,8 @@ import { useLokasiPenumpang, hapusLokasiPenumpangSekarang } from '../lib/useLoka
 import { usePesanOjek } from '../lib/usePesanOjek'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
+import { useRumah } from '../lib/useRumah'
+import { titikPermintaan } from '../lib/titikPermintaan'
 import PetaLokasiPenumpang from '../components/PetaLokasiPenumpang.jsx'
 import SplashLabaLaba from '../components/SplashLabaLaba.jsx'
 import SpideyMenunggu from '../components/SpideyMenunggu.jsx'
@@ -45,6 +47,8 @@ export default function OjekHomeTab({ slotKonsol, putaranMasuk = 0,
   const { user, isDemo } = useAuth()
   const [bawahKartu, setBawahKartu] = useState(0)
   const [bawahNavigasi, setBawahNavigasi] = useState(0)
+  const rumahFajri = useRumah()
+  const titikRute = useMemo(() => titikPermintaan(permintaan, rumahFajri), [permintaan, rumahFajri])
   const adaPermintaanMasuk = permintaan?.status === STATUS_PERMINTAAN.MENUNGGU
   const sedangJalan = permintaan?.status === STATUS_PERMINTAAN.DITERIMA
   const lokasiPenumpang = useLokasiPenumpang()
@@ -221,7 +225,10 @@ export default function OjekHomeTab({ slotKonsol, putaranMasuk = 0,
             isiPenuh
             bawahTertutup={bawahKartu + bawahNavigasi}
             onBawahNavigasi={setBawahNavigasi}
-            tujuanRute={sedangJalan && permintaan && !misiSelesai ? (permintaan.statusOjek === 'antar' ? 'office' : permintaan.statusOjek === 'pulang' ? 'rumah' : 'penumpang') : null}
+            tujuanRute={sedangJalan && permintaan && !misiSelesai ? (permintaan.statusOjek === 'antar' ? 'antar' : permintaan.statusOjek === 'pulang' ? 'rumah' : 'jemput') : null}
+            titikJemput={titikRute?.jemput}
+            titikAntar={titikRute?.antar}
+            namaTujuan={permintaan?.where}
           />
           <div aria-hidden="true" style={s.garisDalamPeta} />
           {!lewatiSplash && <SplashLabaLaba ukuran={10} />}

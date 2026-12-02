@@ -16,7 +16,8 @@ import { ambilPetaTerakhir, simpanPetaTerakhir } from '../lib/petaTerakhir'
 import BubblePesan, { geserPopupCermin, geserPopupFoto, geserPopupTeksCermin } from './BubblePesan.jsx'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
-import { LOKASI_OFFICE, LOKASI_UPN } from '../lib/constants'
+import { LOKASI_OFFICE, LOKASI_UPN, TITIK_TURUN } from '../lib/constants'
+import { useRumah } from '../lib/useRumah'
 import MarkerTitikTurun from './MarkerTitikTurun.jsx'
 import MarkerRumah, { MarkerRumahDi } from './MarkerRumah.jsx'
 import KartuNavigasi from './KartuNavigasi.jsx'
@@ -39,6 +40,22 @@ const JARAK_DEKAT_METER = 100
 const JARAK_JAUH_METER = 180
 // Pilihan mode terakhir ojek, dipertahankan selama app terbuka supaya pindah tab tidak mengembalikannya ke UTARA
 let modePetaPilihan = 'utara'
+
+function ikonPin(warna) {
+  return L.divIcon({
+    className: '',
+    html: `<svg width="22" height="29" viewBox="0 0 24 32" style="display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))"><path d="M12 31s-10-11-10-18a10 10 0 0 1 20 0c0 7-10 18-10 18z" fill="${warna}" stroke="#04192A" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="#fff"/></svg>`,
+    iconSize: [22, 29],
+    iconAnchor: [11, 29],
+  })
+}
+const PIN_JEMPUT = ikonPin('#E2323F')
+const PIN_ANTAR = ikonPin('#5ED0FF')
+// Pin hanya untuk titik khusus; Office dan rumah sudah punya ikonnya sendiri
+function jauhDariTetap(titik, rumahFajri) {
+  const p = L.latLng(titik)
+  return p.distanceTo(TITIK_TURUN) > 40 && (!rumahFajri || p.distanceTo(rumahFajri) > 40)
+}
 
 const BATAS_PETA = [
   [-11.5, 94.5],
@@ -165,7 +182,10 @@ export default function PetaLokasiPenumpang({
   bawahTertutup = 0,
   lokasiAktif,
   onToggleLokasi,
-  tujuanRute = null, // 'office' (status Mengantar), 'rumah' (status Pulang), 'penumpang' (menuju Fajri), atau null (tanpa rute)
+  tujuanRute = null, // 'jemput' (menuju titik jemput), 'antar' (menuju tujuan), 'rumah' (status Pulang), atau null (tanpa rute)
+  titikJemput = null,
+  titikAntar = null,
+  namaTujuan = '',
   onBawahNavigasi,
 }) {
   const { t } = useLanguage()
@@ -210,7 +230,8 @@ export default function PetaLokasiPenumpang({
   const [slotChat, setSlotChat] = useState(bacaSlotChat)
   const arahMotor = useArahGerak(posisiSayaMarker)
   const rumahSaya = useRumahOjek()
-  const titikTujuan = tujuanRute === 'office' ? LOKASI_OFFICE : tujuanRute === 'rumah' ? rumahSaya : tujuanRute === 'penumpang' ? posisiPenumpangMarker : null
+  const rumahFajri = useRumah()
+  const titikTujuan = tujuanRute === 'antar' ? titikAntar : tujuanRute === 'rumah' ? rumahSaya : tujuanRute === 'jemput' ? (titikJemput || posisiPenumpangMarker) : null
   const ruteAsli = useRute(isiPenuh ? posisiSayaMarker : null, isiPenuh ? titikTujuan : null)
   // Garis dipotong di posisi motor, jadi bagian yang sudah dilewati tidak tertinggal di belakang ikon
   const rute = useMemo(() => sisaRute(ruteAsli, posisiSayaMarker), [ruteAsli, posisiSayaMarker])
@@ -444,6 +465,9 @@ export default function PetaLokasiPenumpang({
 
         <MarkerTitikTurun label={t.titikTurun} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
         <MarkerRumah label={isDemo ? t.passengerHome : t.fajriHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} />
+        {[['jemput', titikJemput, PIN_JEMPUT], ['antar', titikAntar, PIN_ANTAR]].map(([kunci, titik, ikon]) => (
+          titik && jauhDariTetap(titik, rumahFajri) ? <Marker key={kunci} position={titik} icon={ikon} interactive={false} zIndexOffset={200} /> : null
+        ))}
         {<MarkerRumahDi titik={rumahSaya} label={isDemo ? t.driverHome : t.ahyanHome} gayaBubble={s.bubbleWrap} gayaTeks={s.bubbleText} filter="hue-rotate(200deg) saturate(1.3)" />}
 
         <Marker
@@ -471,7 +495,7 @@ export default function PetaLokasiPenumpang({
       {isiPenuh && rute && (
         <KartuNavigasi
           rute={rute}
-          labelTujuan={tujuanRute === 'office' ? t.ruteKeOffice : tujuanRute === 'rumah' ? t.ruteKeRumah : (isDemo ? t.ruteKePenumpang : t.ruteKeFajri)}
+          labelTujuan={tujuanRute === 'antar' ? (namaTujuan ? `${t.ruteKe} ${namaTujuan.toUpperCase().slice(0, 16)}` : t.ruteKeTujuan) : tujuanRute === 'rumah' ? t.ruteKeRumah : t.ruteKeJemput}
           t={t}
           onBawah={onBawahNavigasi}
         />

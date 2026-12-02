@@ -267,17 +267,15 @@ export default function GoPopup({ onClose, onSubmit }) {
   function handleKirim() {
     if (!bisaKirim) return
     const keTitik = (v) => ({ lat: v.titik[0], lng: v.titik[1] })
-    // Rute biasa tetap disimpan dengan bentuk lama: Office ke Rumah = jemput di Office, X ke Office = antar ke Office
-    if (jemput.jenis === 'office' && antar.jenis === 'rumah') {
-      onSubmit({ aksi: AKSI.JEMPUT, where: 'Office', waktu })
-      return
-    }
+    // Aksi dan nama tempat tetap berbentuk lama (Office ke Rumah = jemput di Office, selain itu = antar ke tujuan);
+    // titik jemput dan tujuan selalu ikut, supaya peta ojek bisa menggambar rutenya.
+    const jemputDiOffice = jemput.jenis === 'office' && antar.jenis === 'rumah'
     onSubmit({
-      aksi: AKSI.ANTAR,
-      where: antar.nama,
+      aksi: jemputDiOffice ? AKSI.JEMPUT : AKSI.ANTAR,
+      where: jemputDiOffice ? 'Office' : antar.nama,
       waktu,
-      ...(jemput.jenis !== 'rumah' && jemput.jenis !== 'office' ? { titik: keTitik(jemput) } : {}),
-      ...(antar.jenis !== 'rumah' && antar.jenis !== 'office' ? { titikTujuan: keTitik(antar) } : {}),
+      titik: keTitik(jemput),
+      titikTujuan: keTitik(antar),
     })
   }
 

@@ -660,7 +660,7 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
     <div ref={wrapRef} style={s.wrap}>
       {ruteTampil && (
         <div role="status" style={s.chipRute}>
-          <span style={{ color: '#5ED0FF' }}>{ruteTampil.tujuan === 'office' ? t.ruteKeOffice : t.ruteKeKamu}</span>
+          <span style={{ color: '#5ED0FF' }}>{ruteTampil.tujuan === 'antar' || ruteTampil.tujuan === 'office' ? t.ruteKeTujuan : t.ruteKeKamu}</span>
           <span>{ruteTampil.jarak >= 1000 ? `${(ruteTampil.jarak / 1000).toFixed(1)} KM` : `${Math.round(ruteTampil.jarak / 10) * 10} M`}</span>
           <span>{Math.max(1, Math.round(ruteTampil.durasi / 60))} {t.ruteMenit}</span>
         </div>
