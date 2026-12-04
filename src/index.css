@@ -1035,9 +1035,14 @@ button:disabled[aria-label="◀"], button:disabled[aria-label="▶"] { opacity: 
 .kabar-peta { animation: kabar-peta-muncul 0.25s cubic-bezier(0.23, 1, 0.32, 1) both; }
 @media (prefers-reduced-motion: reduce) { .recenter-peta, .kabar-peta { animation: none; } }
 
-/* Detail perjalanan di Riwayat: hanya opacity dan transform supaya ringan */
-.detail-trip { animation: detail-trip-masuk 0.26s cubic-bezier(0.23, 1, 0.32, 1) both; }
-.detail-trip-tutup { animation: detail-trip-keluar 0.22s ease-out forwards; }
-@keyframes detail-trip-masuk { from { opacity: 0; transform: translateY(28px); } }
-@keyframes detail-trip-keluar { to { opacity: 0; transform: translateY(28px); } }
-@media (prefers-reduced-motion: reduce) { .detail-trip, .detail-trip-tutup { animation-duration: 0.01ms; } }
+/* Detail perjalanan di Riwayat: masuk bergeser dari kanan, saat kembali bergeser keluar ke kanan (hanya transform) */
+.detail-trip { animation: detail-trip-masuk 0.34s cubic-bezier(0.32, 0.72, 0, 1) both; box-shadow: -12px 0 28px rgba(0, 0, 0, 0.35); }
+.detail-trip-tutup { animation: detail-trip-keluar 0.28s cubic-bezier(0.32, 0.72, 0, 1) forwards; pointer-events: none; }
+@keyframes detail-trip-masuk { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes detail-trip-keluar { from { transform: none; } to { transform: translateX(100%); } }
+/* Kartu riwayat yang bisa dibuka: mengecil sedikit saat ditekan, panahnya maju */
+.kartu-buka { transition: scale 0.14s ease-out; }
+.kartu-buka:active { scale: 0.975; }
+.kartu-panah { transition: translate 0.14s ease-out; }
+.kartu-buka:active .kartu-panah { translate: 4px 0; }
+@media (prefers-reduced-motion: reduce) { .detail-trip, .detail-trip-tutup { animation-duration: 0.01ms; } .kartu-buka, .kartu-panah { transition: none; } }

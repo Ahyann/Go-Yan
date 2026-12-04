@@ -80,7 +80,7 @@ export default function DetailPerjalanan({ item, onTutup }) {
 
   // peta baru dipasang sesudah animasi masuk selesai, supaya pembukaannya tidak tersendat
   useEffect(() => {
-    const id = setTimeout(() => setPetaSiap(true), 300)
+    const id = setTimeout(() => setPetaSiap(true), 360)
     return () => clearTimeout(id)
   }, [])
 
@@ -95,7 +95,7 @@ export default function DetailPerjalanan({ item, onTutup }) {
 
   function tutup() {
     setMenutup(true)
-    setTimeout(onTutup, 220)
+    setTimeout(onTutup, 280)
   }
 
   const nama = (siapa) => (siapa === 'ojek' ? (isDemo ? 'Driver' : 'Ahyan') : isDemo ? 'Passenger' : 'Fajri')
