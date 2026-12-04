@@ -5,12 +5,18 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useHitungNaik } from '../lib/useHitungNaik'
 import MonthPickerPopup from '../components/MonthPickerPopup.jsx'
 import { bandingRiwayat } from '../lib/urutRiwayat'
+import RuteMini from '../components/RuteMini.jsx'
+import DetailPerjalanan from '../components/DetailPerjalanan.jsx'
+import { useProfilIkon } from '../lib/useProfilIkon'
+import { bacaPerjalanan, teksJarak } from '../lib/rekamPerjalanan'
 
 // Paling banyak segini kotak yang digambar di panel tagihan, sisanya ditulis "+N".
 const MAKS_KOTAK = 20
 
 export default function RiwayatTab({ riwayat }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
+  const { ikonFajri } = useProfilIkon()
+  const [idDetail, setIdDetail] = useState(null)
   const { isDemo } = useAuth()
   const [showBulan, setShowBulan] = useState(false)
 
@@ -45,6 +51,8 @@ export default function RiwayatTab({ riwayat }) {
   const kotakSisa = kotak.length - kotakTampil.length
 
   const angkaBelum = useHitungNaik(totalBelumBayar)
+
+  const itemDetail = riwayat.find((r) => r.id === idDetail)
 
   function handlePilihBulan(bulan, tahun) {
     setBulanAktif(bulan)
@@ -114,33 +122,38 @@ export default function RiwayatTab({ riwayat }) {
 
       <section>
         <h2 className="naik-masuk" style={{ ...s.sectionTitle, '--i': 2 }}>{t.riwayatPerjalananTitle}</h2>
-        <div>
+        <div style={s.daftar}>
           {riwayatTerfilter.length === 0 ? (
             <div className="naik-masuk" style={{ ...s.kosong, '--i': 3 }}>{t.belumAdaPerjalananBulanIni}</div>
           ) : (
             riwayatTerfilter.map((r, i) => {
               const lunas = r.statusBayar === STATUS_BAYAR.LUNAS
-              const terakhir = i === riwayatTerfilter.length - 1
+              const data = bacaPerjalanan(r, lang)
+              // perjalanan yang punya rekaman bisa dibuka; yang lama tampil seperti biasa
+              const Baris = data ? 'button' : 'div'
               return (
-                <div
+                <Baris
                   key={r.id}
-                  className="naik-masuk"
-                  style={{ ...s.item, borderBottom: terakhir ? 'none' : '1px solid var(--garis)', '--i': Math.min(i, 8) + 3 }}
+                  type={data ? 'button' : undefined}
+                  onClick={data ? () => setIdDetail(r.id) : undefined}
+                  className={data ? 'naik-masuk tekan' : 'naik-masuk'}
+                  style={{ ...s.item, '--i': Math.min(i, 8) + 3 }}
                 >
-                  <span style={{ ...s.itemKotak, background: lunas ? 'var(--glow-blue)' : '#FF4C4C' }} />
+                  {data ? <RuteMini data={data} ikonAwal={ikonFajri} /> : <span style={{ ...s.itemKotak, background: lunas ? 'var(--glow-blue)' : '#FF4C4C' }} />}
                   <div style={s.itemTengah}>
                     <div style={s.itemDesc}>
-                      {r.aksi === 'jemput' ? t.jemput : t.antar} · {r.where}
+                      {data ? `${data.namaJemput} → ${data.namaAntar}` : `${r.aksi === 'jemput' ? t.jemput : t.antar} · ${r.where}`}
                     </div>
                     <div style={s.itemJam}>
                       {r.tanggal.split('-')[2]} {t.namaBulanPendek[bulanAktif]} · {r.jam}
+                      {data && data.jalur.length > 1 ? ` · ${teksJarak(data.jarak, lang)}` : ''}
                     </div>
                   </div>
                   <div style={s.itemKanan}>
                     <div style={s.itemTarif}>{formatRupiah(r.tarif)}</div>
                     <div style={lunas ? s.statusLunas : s.statusBelum}>{lunas ? t.lunas : t.belum}</div>
                   </div>
-                </div>
+                </Baris>
               )
             })
           )}
@@ -148,6 +161,8 @@ export default function RiwayatTab({ riwayat }) {
       </section>
 
       {isDemo && <div style={s.catatanDemo}>{t.demoCatatanRiwayatPenumpang}</div>}
+
+      {itemDetail?.rekaman && <DetailPerjalanan item={itemDetail} onTutup={() => setIdDetail(null)} />}
 
       {showBulan && (
         <MonthPickerPopup
@@ -230,8 +245,9 @@ const s = {
   sectionTitle: { fontSize: 13, fontWeight: 600, color: 'var(--text-dim)', marginBottom: 4 },
   catatanDemo: { fontSize: 11, color: 'var(--text-dim)', textAlign: 'center', lineHeight: 1.4 },
   kosong: { fontSize: 13.5, color: 'var(--text-dim)', textAlign: 'center', padding: '20px 0' },
-  item: { display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0' },
-  itemKotak: { width: 8, height: 8, borderRadius: 0, flexShrink: 0 },
+  daftar: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 },
+  item: { width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 12, minHeight: 66, padding: '8px 10px', background: 'var(--panel)', border: '1px solid var(--garis)', borderRadius: 0, textAlign: 'left', color: 'inherit', fontFamily: 'inherit' },
+  itemKotak: { width: 8, height: 8, borderRadius: 0, flexShrink: 0, margin: '0 4px' },
   itemTengah: { flex: 1, minWidth: 0 },
   itemDesc: { fontSize: 14, fontWeight: 600, color: 'var(--text)' },
   itemJam: { fontFamily: 'var(--font-data)', fontSize: 12, color: 'var(--text-dim)', marginTop: 3 },

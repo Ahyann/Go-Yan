@@ -1,7 +1,7 @@
 import { addDoc, collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
 import { ref, remove } from 'firebase/database'
 import { db, rtdb } from './firebase'
-import { AKSI, STATUS_BAYAR, TARIF_PER_RIDE } from './constants'
+import { AKSI, STATUS_BAYAR, TARIF_PER_RIDE, LOKASI_OFFICE, RUMAH_FAJRI } from './constants'
 import { kodeMinggu } from './useJadwalMingguan'
 
 const NAMA_DOKUMEN_STATE = ['permintaanAktif', 'jadwalMingguan', 'profilIkon', 'profilWarna']
@@ -24,7 +24,33 @@ const RIWAYAT_CONTOH = Array.from({ length: 15 }, (_, i) => ({
   statusBayar: i < JUMLAH_BELUM_BAYAR ? STATUS_BAYAR.BELUM : STATUS_BAYAR.LUNAS,
   aksi: i % 2 ? AKSI.ANTAR : AKSI.JEMPUT,
   where: TEMPAT_CONTOH[i % 2],
+  // tiga trip terbaru punya rekaman contoh supaya detail rute bisa dicoba di akun demo
+  ...(i < 3 ? { rekaman: rekamanContoh(i) } : {}),
 }))
+
+function rekamanContoh(i) {
+  const [a, b] = i % 2 ? [LOKASI_OFFICE, RUMAH_FAJRI] : [RUMAH_FAJRI, LOKASI_OFFICE]
+  // jalur berundak antara dua titik, status berganti di sepanjang jalan
+  const sudut = [[0, 0], [0, 0.18], [0.3, 0.18], [0.3, 0.45], [0.65, 0.45], [0.65, 0.72], [1, 0.72], [1, 1]]
+  const jalur = sudut.map(([y, x], n) => [(a[0] + (b[0] - a[0]) * y).toFixed(5), (a[1] + (b[1] - a[1]) * x).toFixed(5), n < 2 ? 0 : n < 4 ? 1 : 3].join(',')).join(';')
+  const mulai = new Date()
+  mulai.setDate(mulai.getDate() - (1 + Math.floor(i * 1.4)))
+  mulai.setHours(i % 2 ? 16 : 7, i % 2 ? 16 : 0, 0, 0)
+  const t = (menit) => mulai.getTime() + menit * 60000
+  return {
+    mulai: t(0),
+    selesai: t(24),
+    jalur,
+    status: [{ s: 'siap', t: t(0) }, { s: 'otw', t: t(6) }, { s: 'tunggu', t: t(11) }, { s: 'antar', t: t(14) }],
+    chat: [
+      { siapa: 'penumpang', teks: 'Aku udah di depan ya', waktu: t(9) },
+      { siapa: 'ojek', teks: 'Oke, 2 menit lagi', waktu: t(10) },
+      { siapa: 'penumpang', teks: 'Siap', waktu: t(11) },
+    ],
+    jemput: { lat: a[0], lng: a[1] },
+    antar: { lat: b[0], lng: b[1] },
+  }
+}
 
 // Jadwal mingguan contoh: tiap hari isinya beda (jemput saja, antar saja, dua-duanya, jam berbeda-beda).
 const HARI_JADWAL = ['minggu', 'senin', 'selasa', 'rabu', 'kamis', 'jumat', 'sabtu']

@@ -50,6 +50,8 @@ export function kosongkanRiwayatChat() {
 
 saatSesiBerakhir(kosongkanRiwayatChat)
 
+export const bacaRiwayatChat = () => daftar
+
 // pesanOjek dan pesanPenumpang: nilai `pesan` dari usePesanOjek / usePesanPenumpang.
 export function useRiwayatChat(pesanOjek, pesanPenumpang) {
   const [riwayat, setRiwayat] = useState(daftar)

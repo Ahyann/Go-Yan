@@ -1,0 +1,131 @@
+import { useEffect } from 'react'
+import { LOKASI_OFFICE, LOKASI_UPN, RUMAH_AHYAN, RUMAH_FAJRI, STATUS_PERMINTAAN } from './constants'
+import { STATUS_OJEK, STATUS_OJEK_AWAL } from './statusOjek'
+import { titikPermintaan } from './titikPermintaan'
+import { useLokasiOjek } from './useLokasiOjek'
+import { usePesanOjek } from './usePesanOjek'
+import { usePesanPenumpang } from './usePesanPenumpang'
+import { useRiwayatChat, bacaRiwayatChat } from './useRiwayatChat'
+import { saatSesiBerakhir } from './bersihkanSesi'
+
+// Rekaman perjalanan untuk detail riwayat: jalur GPS ojek, pergantian status, dan chat. Direkam di HP ojek selama
+// pesanan berstatus diterima, disimpan di localStorage supaya tahan app ditutup, lalu ikut masuk ke catatan riwayat.
+const KUNCI = 'goyan:rekam-perjalanan'
+const JARAK_TITIK_METER = 12
+const MAKS_TITIK = 600
+
+function muat() {
+  try { return JSON.parse(localStorage.getItem(KUNCI)) || null } catch { return null }
+}
+
+let rekaman = muat()
+
+function simpan() {
+  try {
+    if (rekaman) localStorage.setItem(KUNCI, JSON.stringify(rekaman))
+    else localStorage.removeItem(KUNCI)
+  } catch { /* penyimpanan penuh atau diblokir: rekaman hanya bertahan selama app terbuka */ }
+}
+
+saatSesiBerakhir(() => { rekaman = null; simpan() })
+
+export function jarakMeter(a, b) {
+  const rad = Math.PI / 180
+  const x = Math.sin(((b[0] - a[0]) * rad) / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(((b[1] - a[1]) * rad) / 2) ** 2
+  return 12742000 * Math.asin(Math.sqrt(x))
+}
+
+const indeksStatus = (id) => Math.max(0, STATUS_OJEK.findIndex((s) => s.id === id))
+
+function pastikan(permintaan) {
+  if (rekaman?.kunci !== permintaan.dibuatPada) {
+    const awal = permintaan.statusOjek || STATUS_OJEK_AWAL
+    const mulai = awal === STATUS_OJEK_AWAL && permintaan.statusOjekPada ? permintaan.statusOjekPada : Date.now()
+    rekaman = { kunci: permintaan.dibuatPada, mulai, titik: [], status: [{ s: awal, t: mulai }] }
+    simpan()
+  }
+}
+
+export function useRekamPerjalanan(permintaan) {
+  const lokasi = useLokasiOjek()
+  const { pesan: pesanOjek } = usePesanOjek()
+  const { pesan: pesanPenumpang } = usePesanPenumpang()
+  useRiwayatChat(pesanOjek, pesanPenumpang)
+  const jalan = permintaan?.status === STATUS_PERMINTAAN.DITERIMA
+
+  useEffect(() => {
+    if (!jalan) return
+    pastikan(permintaan)
+    const s = permintaan.statusOjek || STATUS_OJEK_AWAL
+    if (rekaman.status[rekaman.status.length - 1].s !== s) {
+      rekaman.status.push({ s, t: permintaan.statusOjekPada || Date.now() })
+      simpan()
+    }
+  }, [jalan, permintaan?.dibuatPada, permintaan?.statusOjek])
+
+  useEffect(() => {
+    if (!jalan || lokasi?.lat == null || lokasi?.lng == null) return
+    // posisi sisa dari sebelum pesanan diterima tidak ikut jadi titik awal
+    pastikan(permintaan)
+    if (lokasi.updatedAt && lokasi.updatedAt < rekaman.mulai - 60000) return
+    const baru = [Number(lokasi.lat.toFixed(5)), Number(lokasi.lng.toFixed(5))]
+    const akhir = rekaman.titik[rekaman.titik.length - 1]
+    if (akhir && jarakMeter(akhir, baru) < JARAK_TITIK_METER) return
+    rekaman.titik.push([...baru, indeksStatus(permintaan.statusOjek || STATUS_OJEK_AWAL)])
+    // perjalanan sangat panjang: titiknya dijarangkan separuh, titik terakhir tetap dipertahankan
+    if (rekaman.titik.length > MAKS_TITIK) rekaman.titik = rekaman.titik.filter((_, i, a) => i % 2 === 0 || i === a.length - 1)
+    simpan()
+  }, [jalan, lokasi?.lat, lokasi?.lng])
+}
+
+// Bentuk yang disimpan di Firestore. Jalur dijadikan teks karena Firestore tidak menerima array di dalam array.
+export function ambilRekaman(permintaan) {
+  if (!permintaan) return null
+  pastikan(permintaan)
+  const selesai = Date.now()
+  const titik = titikPermintaan(permintaan, RUMAH_FAJRI)
+  const chat = bacaRiwayatChat()
+    .filter((p) => p.waktu >= permintaan.dibuatPada)
+    .map((p) => ({ siapa: p.siapa, teks: p.teks.slice(0, 300), foto: Boolean(p.foto), suara: Boolean(p.suara), waktu: p.waktu }))
+  const hasil = {
+    mulai: rekaman.mulai,
+    selesai,
+    jalur: rekaman.titik.map((p) => p.join(',')).join(';'),
+    status: rekaman.status,
+    chat,
+    jemput: { lat: titik.jemput[0], lng: titik.jemput[1] },
+    antar: { lat: titik.antar[0], lng: titik.antar[1] },
+  }
+  rekaman = null
+  simpan()
+  return hasil
+}
+
+const TEMPAT = [
+  { nama: { id: 'Office', en: 'Office' }, titik: LOKASI_OFFICE, ikon: 'office.png' },
+  { nama: { id: 'Rumah Fajri', en: "Fajri's home" }, titik: RUMAH_FAJRI, ikon: 'rumah.png' },
+  { nama: { id: 'Rumah Ahyan', en: "Ahyan's home" }, titik: RUMAH_AHYAN, ikon: 'rumah.png' },
+  { nama: { id: 'Kampus UPN', en: 'UPN Campus' }, titik: LOKASI_UPN, ikon: 'UPN.png' },
+]
+
+export const cariTempat = (titik) => (titik ? TEMPAT.find((t) => jarakMeter(t.titik, titik) < 90) || null : null)
+
+// Data riwayat (termasuk yang lama tanpa rekaman) menjadi bentuk siap tampil
+export function bacaPerjalanan(r, lang) {
+  const d = r?.rekaman
+  if (!d) return null
+  const jalur = (d.jalur || '').split(';').filter(Boolean).map((p) => p.split(',').map(Number))
+  const jemput = d.jemput ? [d.jemput.lat, d.jemput.lng] : null
+  const antar = d.antar ? [d.antar.lat, d.antar.lng] : null
+  const jarak = jalur.reduce((n, p, i) => (i ? n + jarakMeter(jalur[i - 1], p) : 0), 0)
+  const durasi = Math.max(1, Math.round((d.selesai - d.mulai) / 60000))
+  const status = (d.status || []).map((s, i, a) => ({ id: s.s, dari: s.t, sampai: a[i + 1]?.t ?? d.selesai }))
+  const id = lang === 'id'
+  const lain = r.where || (id ? 'Titik' : 'Point')
+  const namaJemput = cariTempat(jemput)?.nama[lang] || (r.aksi === 'jemput' ? lain : id ? 'Titik jemput' : 'Pickup')
+  const namaAntar = cariTempat(antar)?.nama[lang] || (r.aksi === 'antar' ? lain : id ? 'Tujuan' : 'Destination')
+  return { jalur, jemput, antar, jarak, durasi, status, chat: d.chat || [], mulai: d.mulai, selesai: d.selesai, namaJemput, namaAntar }
+}
+
+export const teksJarak = (meter, lang) => `${(meter / 1000).toLocaleString(lang === 'id' ? 'id-ID' : 'en-US', { maximumFractionDigits: 1 })} km`
+export const teksJam = (t) => new Date(t).toTimeString().slice(0, 5)

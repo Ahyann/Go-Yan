@@ -13,6 +13,7 @@ import { tampilkanMaintenance } from './lib/transisiDemo'
 import { bacaMaintenance, perangkatPemilik, tandaiPerangkatPemilik } from './lib/maintenance'
 import { ROLE, TARIF_PER_RIDE, STATUS_BAYAR, STATUS_PERMINTAAN } from './lib/constants'
 import { kosongkanRiwayatChat } from './lib/useRiwayatChat'
+import { ambilRekaman } from './lib/rekamPerjalanan'
 
 // Lazy-load: Ojek & Penumpang gak pernah kepake bareng dalam satu sesi
 // (dipilih berdasarkan role sekali login), jadi gak perlu ikut kebawa
@@ -108,7 +109,8 @@ function AppIsi() {
   async function selesaikanRide() {
     if (!permintaan) return null
     const tanggal = tanggalLokalHariIni()
-    const info = { tanggal, jam: new Date().toTimeString().slice(0, 5), aksi: permintaan.aksi, where: permintaan.where }
+    // rekaman rute, status, dan chat diambil sebelum pesanan ditutup (chat dikosongkan begitu pesanan berakhir)
+    const info = { tanggal, jam: new Date().toTimeString().slice(0, 5), aksi: permintaan.aksi, where: permintaan.where, rekaman: ambilRekaman(permintaan) }
     await tandaiSelesai({ tanggal, tarif: TARIF_PER_RIDE })
     kirimNotifikasi(
       'penumpang',
@@ -122,14 +124,22 @@ function AppIsi() {
 
   async function catatRiwayatSelesai(info) {
     if (!info) return
-    await tambahRiwayat({
+    const catatan = {
       tanggal: info.tanggal || tanggalLokalHariIni(),
       jam: info.jam || new Date().toTimeString().slice(0, 5),
       tarif: TARIF_PER_RIDE,
       statusBayar: STATUS_BAYAR.BELUM,
       aksi: info.aksi,
       where: info.where,
-    })
+    }
+    if (!info.rekaman) return tambahRiwayat(catatan)
+    try {
+      await tambahRiwayat({ ...catatan, rekaman: info.rekaman })
+    } catch (err) {
+      // rekaman ditolak (aturan atau ukuran): riwayatnya tetap harus tercatat
+      console.error('Gagal menyimpan rekaman perjalanan:', err)
+      await tambahRiwayat(catatan)
+    }
   }
 
   if (user === undefined) {

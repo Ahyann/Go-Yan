@@ -20,6 +20,7 @@ import { useSinkronBensin } from '../lib/bensin'
 import LayarMingguSelesai from '../components/LayarMingguSelesai.jsx'
 import { TombolTambah } from '../components/TombolJadwal.jsx'
 import { adaJadwalAktif } from '../lib/useJadwalMingguan'
+import { useRekamPerjalanan } from '../lib/rekamPerjalanan'
 
 const KEY_TERAKHIR_DILIHAT = 'go-yan-riwayat-terakhir-dilihat-ojek'
 
@@ -119,6 +120,7 @@ export default function OjekView({
   } = useLokasiSaya()
 
   useReminderKeberangkatan(permintaan)
+  useRekamPerjalanan(permintaan)
 
   const permintaanTerakhirRef = useRef(undefined)
   const alarmTertundaRef = useRef(false)

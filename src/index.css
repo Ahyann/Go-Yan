@@ -1034,3 +1034,10 @@ button:disabled[aria-label="◀"], button:disabled[aria-label="▶"] { opacity: 
 @keyframes kabar-peta-muncul { from { opacity: 0; translate: 0 -6px; } }
 .kabar-peta { animation: kabar-peta-muncul 0.25s cubic-bezier(0.23, 1, 0.32, 1) both; }
 @media (prefers-reduced-motion: reduce) { .recenter-peta, .kabar-peta { animation: none; } }
+
+/* Detail perjalanan di Riwayat: hanya opacity dan transform supaya ringan */
+.detail-trip { animation: detail-trip-masuk 0.26s cubic-bezier(0.23, 1, 0.32, 1) both; }
+.detail-trip-tutup { animation: detail-trip-keluar 0.22s ease-out forwards; }
+@keyframes detail-trip-masuk { from { opacity: 0; transform: translateY(28px); } }
+@keyframes detail-trip-keluar { to { opacity: 0; transform: translateY(28px); } }
+@media (prefers-reduced-motion: reduce) { .detail-trip, .detail-trip-tutup { animation-duration: 0.01ms; } }

@@ -8,10 +8,16 @@ import SwipeableItem from '../components/SwipeableItem.jsx'
 import RiwayatBensin from '../components/RiwayatBensin.jsx'
 import { playGeserTik } from '../lib/sound'
 import { bandingRiwayat } from '../lib/urutRiwayat'
+import RuteMini from '../components/RuteMini.jsx'
+import DetailPerjalanan from '../components/DetailPerjalanan.jsx'
+import { useProfilIkon } from '../lib/useProfilIkon'
+import { bacaPerjalanan, teksJarak } from '../lib/rekamPerjalanan'
 
 export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat, onEditRiwayat, hanyaBelum = false }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const { isDemo } = useAuth()
+  const { ikonAhyan } = useProfilIkon()
+  const [idDetail, setIdDetail] = useState(null)
   const [showBulan, setShowBulan] = useState(false)
   const [mode, setMode] = useState('trip') // sakelar Trip | Bensin
   const [itemEdit, setItemEdit] = useState(null)
@@ -61,6 +67,8 @@ export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat,
     return () => timer.forEach(clearTimeout)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [riwayat])
+
+  const itemDetail = riwayat.find((r) => r.id === idDetail)
 
   function handlePilihBulan(bulan, tahun) {
     setBulanAktif(bulan)
@@ -115,6 +123,7 @@ export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat,
           riwayatBulanIni.map((r) => {
             const lunasTampak = r.statusBayar === STATUS_BAYAR.LUNAS && !tahan.has(r.id)
             const animasi = lunasTampak && baruLunas.has(r.id)
+            const data = bacaPerjalanan(r, lang)
             return (
             <SwipeableItem key={r.id} onDelete={() => onHapusRiwayat(r.id)} onEdit={() => setItemEdit(r)}>
               {/* Tiket: blok tanggal di kiri (hijau saat lunas), garis putus-putus, jam dan info, lalu harga dan tombol bergaya konsol */}
@@ -123,19 +132,28 @@ export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat,
                   <span style={s.tanggalAngka}>{Number(r.tanggal.split('-')[2])}</span>
                   <span style={s.tanggalBulan}>{t.namaBulanPendek[Number(r.tanggal.split('-')[1]) - 1]}</span>
                 </div>
+                {data && (
+                  <button type="button" className="tekan" style={s.ruteTombol} onClick={() => setIdDetail(r.id)} aria-label={lang === 'id' ? 'Lihat rute' : 'View route'}>
+                    <RuteMini data={data} ikonAwal={ikonAhyan} lebar={56} tinggi={52} />
+                  </button>
+                )}
                 <div style={s.tiketIsi}>
                   <div style={s.tiketBaris}>
-                    <span style={s.itemJam}>{r.jam}</span>
+                    <span style={s.itemJam}>
+                      {r.jam}
+                      {data && data.jalur.length > 1 && <span style={s.ruteJarak}>{teksJarak(data.jarak, lang)}</span>}
+                    </span>
                     <span style={s.itemTarif}>{formatRupiah(r.tarif).replace(/^Rp\s?/, '')}</span>
                   </div>
                   <div style={{ ...s.tiketBaris, marginTop: 8 }}>
                     <span style={s.itemDesc}>{r.aksi === 'jemput' ? t.jemput : t.antar} · {r.where}</span>
                     {!lunasTampak ? (
-                      <button className="tekan" style={s.lunasBtn} onClick={() => onTandaiLunas(r.id)}>
+                      <button className="tekan" style={data ? { ...s.lunasBtn, ...s.lunasRingkas } : s.lunasBtn} onClick={() => onTandaiLunas(r.id)} aria-label={t.tandaiLunas}>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M5 12l5 5L20 7" />
                         </svg>
-                        {t.tandaiLunas}
+                        {/* tiket bergambar rute lebih sempit: tombolnya cukup centang */}
+                        {!data && t.tandaiLunas}
                       </button>
                     ) : (
                       <span className={animasi ? 'lunas-pop' : undefined} style={s.lunasBadge}>✓ {t.lunas}</span>
@@ -152,6 +170,8 @@ export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat,
       {isDemo && riwayatBulanIni.length > 0 && <div style={s.tipDemo}>{t.demoTipRiwayat}</div>}
       </>
       )}
+
+      {itemDetail?.rekaman && <DetailPerjalanan item={itemDetail} onTutup={() => setIdDetail(null)} />}
 
       {showBulan && (
         <MonthPickerPopup
@@ -244,6 +264,9 @@ const s = {
   blokTanggal: { width: 48, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, borderRight: '1px dashed rgba(2,18,29,0.9)' },
   tanggalAngka: { fontSize: 18, fontWeight: 700, color: '#FFFFFF', lineHeight: 1 },
   tanggalBulan: { fontSize: 11, fontWeight: 600, color: '#9FD6F0' },
+  ruteTombol: { flexShrink: 0, alignSelf: 'stretch', display: 'flex', alignItems: 'center', padding: '0 0 0 8px', background: 'transparent', border: 'none', borderRadius: 0 },
+  ruteJarak: { marginLeft: 8, fontSize: 11, fontWeight: 400, color: '#8FB4DC' },
+  lunasRingkas: { width: 34, justifyContent: 'center', padding: 0 },
   tiketIsi: { flex: 1, minWidth: 0, padding: '11px 11px 11px 12px' },
   tiketBaris: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   cardBiru: {
