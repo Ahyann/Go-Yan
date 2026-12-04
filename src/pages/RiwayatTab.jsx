@@ -17,7 +17,7 @@ const MAKS_KOTAK = 20
 export default function RiwayatTab({ riwayat }) {
   const { t, lang } = useLanguage()
   const { ikonFajri } = useProfilIkon()
-  const [idDetail, setIdDetail] = useState(null)
+  const [detail, setDetail] = useState(null) // { id, asal: elemen kartu }
   const rapikan = useRapikanRute()
   const { isDemo } = useAuth()
   const [showBulan, setShowBulan] = useState(false)
@@ -54,7 +54,7 @@ export default function RiwayatTab({ riwayat }) {
 
   const angkaBelum = useHitungNaik(totalBelumBayar)
 
-  const itemDetail = riwayat.find((r) => r.id === idDetail)
+  const itemDetail = riwayat.find((r) => r.id === detail?.id)
 
   function handlePilihBulan(bulan, tahun) {
     setBulanAktif(bulan)
@@ -137,7 +137,7 @@ export default function RiwayatTab({ riwayat }) {
                 <Baris
                   key={r.id}
                   type={data ? 'button' : undefined}
-                  onClick={data ? () => setIdDetail(r.id) : undefined}
+                  onClick={data ? (e) => setDetail({ id: r.id, asal: e.currentTarget }) : undefined}
                   className={data ? 'naik-masuk kartu-buka' : 'naik-masuk'}
                   style={{ ...s.item, ...(data ? s.itemBisaBuka : null), '--i': Math.min(i, 8) + 3 }}
                 >
@@ -165,7 +165,7 @@ export default function RiwayatTab({ riwayat }) {
 
       {isDemo && <div style={s.catatanDemo}>{t.demoCatatanRiwayatPenumpang}</div>}
 
-      {itemDetail?.rekaman && <DetailPerjalanan item={itemDetail} onTutup={() => setIdDetail(null)} />}
+      {itemDetail?.rekaman && <DetailPerjalanan item={itemDetail} asal={detail.asal} onTutup={() => setDetail(null)} />}
 
       {showBulan && (
         <MonthPickerPopup

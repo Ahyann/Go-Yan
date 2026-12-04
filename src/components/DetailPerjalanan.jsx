@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -36,6 +36,19 @@ function ikonTujuan(tempat) {
   })
 }
 
+// Transisi "kartu mekar": halaman dipotong seukuran kartu asalnya lalu membesar penuh, dan sebaliknya saat kembali
+const LENGKUNG = 'cubic-bezier(0.32, 0.72, 0, 1)'
+const LAMA_BUKA = 420
+const LAMA_TUTUP = 380
+const PENUH = 'inset(0px 0px 0px 0px)'
+const tanpaGerak = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function potonganKartu(asal) {
+  if (!asal?.isConnected) return null
+  const r = asal.getBoundingClientRect()
+  return `inset(${r.top}px ${window.innerWidth - r.right}px ${window.innerHeight - r.bottom}px ${r.left}px)`
+}
+
 // Garis rute digambar dari awal ke ujung. Diulang tiap `putaran` berubah.
 function GarisRute({ posisi, putaran }) {
   const ref = useRef(null)
@@ -66,7 +79,7 @@ function potongPerStatus(jalur) {
   return hasil
 }
 
-export default function DetailPerjalanan({ item, onTutup }) {
+export default function DetailPerjalanan({ item, asal, onTutup }) {
   const { lang } = useLanguage()
   const x = TEKS[lang] || TEKS.en
   const { isDemo, role } = useAuth()
@@ -77,10 +90,18 @@ export default function DetailPerjalanan({ item, onTutup }) {
   const [petaSiap, setPetaSiap] = useState(false)
   const [menutup, setMenutup] = useState(false)
   const [putaran, setPutaran] = useState(0)
+  const layarRef = useRef(null)
+
+  useLayoutEffect(() => {
+    const kartu = potonganKartu(asal)
+    if (!kartu || !layarRef.current.animate || tanpaGerak()) return undefined
+    const anim = layarRef.current.animate([{ clipPath: kartu }, { clipPath: PENUH }], { duration: LAMA_BUKA, easing: LENGKUNG })
+    return () => anim.cancel()
+  }, [])
 
   // peta baru dipasang sesudah animasi masuk selesai, supaya pembukaannya tidak tersendat
   useEffect(() => {
-    const id = setTimeout(() => setPetaSiap(true), 360)
+    const id = setTimeout(() => setPetaSiap(true), LAMA_BUKA + 20)
     return () => clearTimeout(id)
   }, [])
 
@@ -94,8 +115,19 @@ export default function DetailPerjalanan({ item, onTutup }) {
   const ikon = useMemo(() => ({ awal: ikonKarakter(ikonAwal), akhir: ikonTujuan(data.tempatAntar) }), [ikonAwal, data])
 
   function tutup() {
+    if (menutup) return
     setMenutup(true)
-    setTimeout(onTutup, 280)
+    const el = layarRef.current
+    const kartu = potonganKartu(asal)
+    if (!el.animate || tanpaGerak()) return onTutup()
+    // mengecil ke kartu asal dan baru memudar di ujungnya; kalau kartunya sudah tidak ada, cukup memudar
+    el.animate(
+      kartu
+        ? [{ clipPath: PENUH, opacity: 1 }, { opacity: 1, offset: 0.7 }, { clipPath: kartu, opacity: 0 }]
+        : [{ opacity: 1 }, { opacity: 0 }],
+      { duration: LAMA_TUTUP, easing: LENGKUNG, fill: 'forwards' }
+    )
+    setTimeout(onTutup, LAMA_TUTUP)
   }
 
   const nama = (siapa) => (siapa === 'ojek' ? (isDemo ? 'Driver' : 'Ahyan') : isDemo ? 'Passenger' : 'Fajri')
@@ -104,7 +136,7 @@ export default function DetailPerjalanan({ item, onTutup }) {
   const rata = data.jarak / 1000 / (data.durasi / 60)
 
   return createPortal(
-    <div data-popup className={menutup ? 'detail-trip detail-trip-tutup' : 'detail-trip'} style={s.layar} role="dialog" aria-modal="true">
+    <div ref={layarRef} data-popup className={menutup ? 'detail-trip detail-trip-tutup' : 'detail-trip'} style={s.layar} role="dialog" aria-modal="true">
       <div style={s.kolom}>
         <div style={s.peta}>
           <div style={s.petaCadangan}><RuteMini data={data} ikonAwal={ikonAwal} lebar={300} tinggi={220} /></div>
@@ -126,7 +158,7 @@ export default function DetailPerjalanan({ item, onTutup }) {
         </div>
 
         <div style={s.panel}>
-          <div style={s.kepala}>
+          <div className="detail-muncul" style={{ ...s.kepala, '--i': 0 }}>
             <div style={{ minWidth: 0 }}>
               <h2 style={s.judul}>{data.namaJemput} → {data.namaAntar}</h2>
               <div style={s.sub}>{item.tanggal.split('-').reverse().join('/')} · {teksJam(data.mulai)} - {teksJam(data.selesai)}</div>
@@ -134,12 +166,13 @@ export default function DetailPerjalanan({ item, onTutup }) {
             <span style={{ ...s.lencana, background: lunas ? '#4ADE80' : '#FFD23F' }}>{lunas ? x.lunas : x.belum}</span>
           </div>
 
-          <div style={s.tabBaris} role="tablist">
+          <div className="detail-muncul" style={{ ...s.tabBaris, '--i': 1 }} role="tablist">
             {['ringkas', 'waktu', 'chat'].map((id) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} style={{ ...s.tab, ...(tab === id ? s.tabAktif : null) }} onClick={() => setTab(id)}>{x[id]}</button>
             ))}
           </div>
 
+          <div className="detail-muncul" style={{ ...s.isi, '--i': 2 }}>
           {tab === 'ringkas' && (
             <div style={s.isi}>
               <div style={s.tiga}>
@@ -195,6 +228,7 @@ export default function DetailPerjalanan({ item, onTutup }) {
               )}
             </div>
           )}
+          </div>
         </div>
       </div>
     </div>,
