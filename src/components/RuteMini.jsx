@@ -1,5 +1,3 @@
-import { cariTempat } from '../lib/rekamPerjalanan'
-
 // Gambar kecil bentuk rute untuk daftar riwayat. SVG murni (tanpa tile peta) supaya daftar tetap ringan saat dibuka.
 export default function RuteMini({ data, ikonAwal, lebar = 62, tinggi = 54 }) {
   const titik = data.jalur.length > 1 ? data.jalur : [data.jemput, data.antar].filter(Boolean)
@@ -14,7 +12,7 @@ export default function RuteMini({ data, ikonAwal, lebar = 62, tinggi = 54 }) {
   const garis = titik.map((p) => xy(p).map((n) => n.toFixed(1)).join(',')).join(' ')
   const awal = titik[0] && xy(titik[0])
   const akhir = data.antar && xy(data.antar)
-  const tempat = cariTempat(data.antar)
+  const tempat = data.tempatAntar
   return (
     <svg width={lebar} height={tinggi} viewBox={`0 0 ${lebar} ${tinggi}`} aria-hidden="true" style={{ display: 'block', flexShrink: 0, background: '#062C44' }}>
       <path d={`M0 ${tinggi / 3}H${lebar}M0 ${(tinggi * 2) / 3}H${lebar}M${lebar / 3} 0V${tinggi}M${(lebar * 2) / 3} 0V${tinggi}`} stroke="#0E4666" strokeWidth="1" />

@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useProfilIkon } from '../lib/useProfilIkon'
 import { STATUS_BAYAR, formatRupiah } from '../lib/constants'
 import { STATUS_OJEK, ambilStatusOjek } from '../lib/statusOjek'
-import { bacaPerjalanan, cariTempat, teksJam, teksJarak } from '../lib/rekamPerjalanan'
+import { bacaPerjalanan, teksJam, teksJarak } from '../lib/rekamPerjalanan'
 import RuteMini from './RuteMini.jsx'
 import { useRapikanRute } from '../lib/rapikanRute'
 
@@ -24,8 +24,7 @@ const ikonKarakter = (file) => L.divIcon({
   iconAnchor: [12, 24],
 })
 
-function ikonTujuan(titik) {
-  const tempat = cariTempat(titik)
+function ikonTujuan(tempat) {
   if (tempat) {
     return L.divIcon({ className: '', html: `<img src="/icons/${tempat.ikon}" alt="" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated;pointer-events:none" />`, iconSize: [28, 34], iconAnchor: [14, 32] })
   }
@@ -92,7 +91,7 @@ export default function DetailPerjalanan({ item, onTutup }) {
   // akun ojek mulai dari titik pertama rute, akun penumpang dari titik jemput
   const awal = ojek ? jalur[0] || data.jemput : data.jemput || jalur[0]
   const batas = useMemo(() => L.latLngBounds([...jalur, data.jemput, data.antar].filter(Boolean)), [jalur, data])
-  const ikon = useMemo(() => ({ awal: ikonKarakter(ikonAwal), akhir: ikonTujuan(data.antar) }), [ikonAwal, data])
+  const ikon = useMemo(() => ({ awal: ikonKarakter(ikonAwal), akhir: ikonTujuan(data.tempatAntar) }), [ikonAwal, data])
 
   function tutup() {
     setMenutup(true)

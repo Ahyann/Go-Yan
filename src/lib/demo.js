@@ -1,7 +1,7 @@
 import { addDoc, collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
 import { ref, remove } from 'firebase/database'
 import { db, rtdb } from './firebase'
-import { AKSI, STATUS_BAYAR, TARIF_PER_RIDE, LOKASI_OFFICE, RUMAH_FAJRI } from './constants'
+import { AKSI, STATUS_BAYAR, TARIF_PER_RIDE, LOKASI_OFFICE } from './constants'
 import { kodeMinggu } from './useJadwalMingguan'
 
 const NAMA_DOKUMEN_STATE = ['permintaanAktif', 'jadwalMingguan', 'profilIkon', 'profilWarna']
@@ -15,37 +15,40 @@ function tanggalLaluISO(hariLalu) {
 // 15 trip contoh: 5 sudah lunas dan 10 yang terbaru belum dibayar. Total Rp480.000 (15 x Rp32.000), tepat di bawah Rp500.000. Jadi akun demo mulai di
 // LV 1 dan trip pertama yang dicoba langsung naik ke LV 2. Total level menghitung semua trip (lunas dan belum)
 // dari riwayat yang sama, sedangkan "Sudah diterima" di tab Riwayat hanya menghitung yang lunas (5 x Rp32.000 = Rp160.000).
-const TEMPAT_CONTOH = ['Kampus UPN', 'Kantor']
 const JUMLAH_BELUM_BAYAR = 10 // trip contoh paling baru yang belum dibayar
-const RIWAYAT_CONTOH = Array.from({ length: 15 }, (_, i) => ({
-  tanggal: tanggalLaluISO(1 + Math.floor(i * 1.4)),
-  jam: i % 2 ? '16:40' : '07:15',
-  tarif: TARIF_PER_RIDE,
-  statusBayar: i < JUMLAH_BELUM_BAYAR ? STATUS_BAYAR.BELUM : STATUS_BAYAR.LUNAS,
-  aksi: i % 2 ? AKSI.ANTAR : AKSI.JEMPUT,
-  where: TEMPAT_CONTOH[i % 2],
-  // tiga trip terbaru punya rekaman contoh supaya detail rute bisa dicoba di akun demo
-  ...(i < 3 ? { rekaman: rekamanContoh(i) } : {}),
-}))
+// Trip contoh mengikuti pola harian: pagi dari rumah ke Office, sore pulang. Rumahnya titik acak (bukan rumah asli),
+// dipilih sekali tiap data contoh dibuat, di dalam kotak kawasan yang tetap.
+const RUMAH_CONTOH = [-6.222 - Math.random() * 0.008, 106.855 + Math.random() * 0.01]
+const RIWAYAT_CONTOH = Array.from({ length: 15 }, (_, i) => {
+  const trip = {
+    tanggal: tanggalLaluISO(1 + Math.floor(i * 1.4)),
+    jam: i % 2 ? '16:40' : '07:15',
+    tarif: TARIF_PER_RIDE,
+    statusBayar: i < JUMLAH_BELUM_BAYAR ? STATUS_BAYAR.BELUM : STATUS_BAYAR.LUNAS,
+    aksi: i % 2 ? AKSI.ANTAR : AKSI.JEMPUT,
+    where: i % 2 ? 'Rumah' : 'Office',
+  }
+  return { ...trip, rekaman: rekamanContoh(trip, i) }
+})
 
-function rekamanContoh(i) {
-  const [a, b] = i % 2 ? [LOKASI_OFFICE, RUMAH_FAJRI] : [RUMAH_FAJRI, LOKASI_OFFICE]
-  // hanya kedua ujungnya: garisnya diisi rute jalan saat ditampilkan (lib/rapikanRute.js)
-  const jalur = [[...a, 0], [...b, 3]].map((p) => p.join(',')).join(';')
-  const mulai = new Date()
-  mulai.setDate(mulai.getDate() - (1 + Math.floor(i * 1.4)))
-  mulai.setHours(i % 2 ? 16 : 7, i % 2 ? 16 : 0, 0, 0)
-  const t = (menit) => mulai.getTime() + menit * 60000
+// Rekaman contoh hanya berisi kedua ujung: garisnya diisi rute jalan saat ditampilkan (lib/rapikanRute.js)
+function rekamanContoh(trip, i = 0) {
+  const pulang = trip.aksi === AKSI.ANTAR
+  const [a, b] = pulang ? [LOKASI_OFFICE, RUMAH_CONTOH] : [RUMAH_CONTOH, LOKASI_OFFICE]
+  const mulai = new Date(`${trip.tanggal}T${trip.jam}:00`).getTime()
+  const lama = [24, 31, 22, 27, 35][i % 5] // menit, dibuat beda-beda
+  const t = (bagian) => mulai + Math.round(lama * bagian) * 60000
   return {
     contoh: true,
-    mulai: t(0),
-    selesai: t(24),
-    jalur,
-    status: [{ s: 'siap', t: t(0) }, { s: 'otw', t: t(6) }, { s: 'tunggu', t: t(11) }, { s: 'antar', t: t(14) }],
+    rumah: pulang ? 'antar' : 'jemput',
+    mulai,
+    selesai: t(1),
+    jalur: [[...a, 0], [...b, 3]].map((p) => [p[0].toFixed(5), p[1].toFixed(5), p[2]].join(',')).join(';'),
+    status: [{ s: 'siap', t: t(0) }, { s: 'otw', t: t(0.25) }, { s: 'tunggu', t: t(0.45) }, { s: 'antar', t: t(0.58) }],
     chat: [
-      { siapa: 'penumpang', teks: 'Aku udah di depan ya', waktu: t(9) },
-      { siapa: 'ojek', teks: 'Oke, 2 menit lagi', waktu: t(10) },
-      { siapa: 'penumpang', teks: 'Siap', waktu: t(11) },
+      { siapa: 'penumpang', teks: 'Aku udah di depan ya', waktu: t(0.37) },
+      { siapa: 'ojek', teks: 'Oke, 2 menit lagi', waktu: t(0.41) },
+      { siapa: 'penumpang', teks: 'Siap', waktu: t(0.45) },
     ],
     jemput: { lat: a[0], lng: a[1] },
     antar: { lat: b[0], lng: b[1] },
@@ -120,12 +123,11 @@ export async function seedDataDemo() {
   setDoc(doc(db, 'state', 'jadwalMingguan_demo'), { ...buatJadwalDemo(), kodeMinggu: kodeMinggu() }).catch(() => {})
 
   const riwayatSnap = await getDocs(collection(db, 'riwayat_demo')).catch(() => null)
-  // rekaman contoh versi lama (jalurnya karangan, tidak mengikuti jalan) diganti dengan yang baru
-  await Promise.all((riwayatSnap?.docs || []).map((d) => {
-    const r = d.data().rekaman
-    if (!r || r.contoh || r.chat?.[0]?.teks !== 'Aku udah di depan ya' || r.jalur?.split(';').length !== 8) return null
-    const [a, b] = [r.jemput, r.antar].map((p) => [p.lat, p.lng, 0])
-    return updateDoc(d.ref, { 'rekaman.contoh': true, 'rekaman.jalur': `${a.join(',')};${b[0]},${b[1]},3` }).catch(() => {})
+  // trip contoh versi lama (tanpa rute, atau rutenya belum memakai rumah acak) diperbarui
+  await Promise.all((riwayatSnap?.docs || []).map((d, i) => {
+    const data = d.data()
+    if (!['Kampus UPN', 'Kantor'].includes(data.where) || data.rekaman?.rumah) return null
+    return updateDoc(d.ref, { where: data.aksi === AKSI.ANTAR ? 'Rumah' : 'Office', rekaman: rekamanContoh(data, i) }).catch(() => {})
   }))
   const ada = riwayatSnap ? riwayatSnap.size : 0
   if (riwayatSnap && ada >= RIWAYAT_CONTOH.length) {
