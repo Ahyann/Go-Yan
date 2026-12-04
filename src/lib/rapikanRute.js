@@ -45,7 +45,7 @@ function minta(kunci, a, b) {
 }
 
 function susun(data) {
-  if (!data || data.jalur.length < 2) return data
+  if (!data || data.utuh || data.jalur.length < 2) return data
   const hasil = [data.jalur[0]]
   let berubah = false
   for (let i = 1; i < data.jalur.length; i += 1) {

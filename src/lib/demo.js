@@ -1,8 +1,9 @@
 import { addDoc, collection, deleteDoc, doc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
 import { ref, remove } from 'firebase/database'
 import { db, rtdb } from './firebase'
-import { AKSI, STATUS_BAYAR, TARIF_PER_RIDE, LOKASI_OFFICE } from './constants'
+import { AKSI, STATUS_BAYAR, TARIF_PER_RIDE } from './constants'
 import { kodeMinggu } from './useJadwalMingguan'
+import { RUTE_CONTOH } from './ruteContoh'
 
 const NAMA_DOKUMEN_STATE = ['permintaanAktif', 'jadwalMingguan', 'profilIkon', 'profilWarna']
 
@@ -15,10 +16,9 @@ function tanggalLaluISO(hariLalu) {
 // 15 trip contoh: 5 sudah lunas dan 10 yang terbaru belum dibayar. Total Rp480.000 (15 x Rp32.000), tepat di bawah Rp500.000. Jadi akun demo mulai di
 // LV 1 dan trip pertama yang dicoba langsung naik ke LV 2. Total level menghitung semua trip (lunas dan belum)
 // dari riwayat yang sama, sedangkan "Sudah diterima" di tab Riwayat hanya menghitung yang lunas (5 x Rp32.000 = Rp160.000).
+const VERSI_CONTOH = 4 // dinaikkan kalau bentuk rekaman contoh berubah, supaya data demo lama diperbarui
 const JUMLAH_BELUM_BAYAR = 10 // trip contoh paling baru yang belum dibayar
-// Trip contoh mengikuti pola harian: pagi dari rumah ke Office, sore pulang. Rumahnya titik acak (bukan rumah asli),
-// dipilih sekali tiap data contoh dibuat, di dalam kotak kawasan yang tetap.
-const RUMAH_CONTOH = [-6.222 - Math.random() * 0.008, 106.855 + Math.random() * 0.01]
+// Trip contoh mengikuti pola harian: pagi dari rumah ke Office, sore pulang (rutenya di lib/ruteContoh.js)
 const RIWAYAT_CONTOH = Array.from({ length: 15 }, (_, i) => {
   const trip = {
     tanggal: tanggalLaluISO(1 + Math.floor(i * 1.4)),
@@ -31,23 +31,23 @@ const RIWAYAT_CONTOH = Array.from({ length: 15 }, (_, i) => {
   return { ...trip, rekaman: rekamanContoh(trip, i) }
 })
 
-// Rekaman contoh hanya berisi beberapa titik pokok: garisnya diisi rute jalan saat ditampilkan (lib/rapikanRute.js)
 function rekamanContoh(trip, i = 0) {
   const pulang = trip.aksi === AKSI.ANTAR
-  const [a, b] = pulang ? [LOKASI_OFFICE, RUMAH_CONTOH] : [RUMAH_CONTOH, LOKASI_OFFICE]
+  const rute = RUTE_CONTOH[pulang ? 'pulang' : 'pergi']
+  const [leg1, leg2] = [rute.leg1, rute.leg2].map((l) => l.split(';').map((p) => p.split(',').map(Number)))
+  const [a, b] = [leg2[0], leg2[leg2.length - 1]]
   const mulai = new Date(`${trip.tanggal}T${trip.jam}:00`).getTime()
   const lama = [24, 31, 22, 27, 35][i % 5] // menit, dibuat beda-beda
   const t = (bagian) => mulai + Math.round(lama * bagian) * 60000
-  // titik berangkat ojek, sekitar 1 km dari titik jemput
-  const berangkat = [a[0] - 0.006, a[1] + 0.007]
   return {
     contoh: true,
-    versi: 2,
+    utuh: true, // jalurnya sudah lengkap, tidak perlu diisi rute lagi
+    versi: VERSI_CONTOH,
     rumah: pulang ? 'antar' : 'jemput',
     mulai,
     selesai: t(1),
-    // titik berangkat, titik jemput, tujuan: ke titik jemput berstatus menuju, sesudahnya mengantar
-    jalur: [[...berangkat, 1], [...a, 3], [...b, 3]].map((p) => [p[0].toFixed(5), p[1].toFixed(5), p[2]].join(',')).join(';'),
+    // ke titik jemput berstatus menuju (1), sesudahnya mengantar (3)
+    jalur: [...leg1.map((p) => [...p, 1]), ...leg2.map((p) => [...p, 3])].map((p) => p.join(',')).join(';'),
     status: [{ s: 'siap', t: t(0) }, { s: 'otw', t: t(0.25) }, { s: 'tunggu', t: t(0.45) }, { s: 'antar', t: t(0.58) }],
     chat: [
       { siapa: 'penumpang', teks: 'Aku udah di depan ya', waktu: t(0.37) },
@@ -131,7 +131,7 @@ export async function seedDataDemo() {
   await Promise.all((riwayatSnap?.docs || []).map((d, i) => {
     const data = d.data()
     const lama = ['Kampus UPN', 'Kantor'].includes(data.where) && !data.rekaman?.rumah
-    if (!lama && !(data.rekaman?.contoh && data.rekaman.versi !== 2)) return null
+    if (!lama && !(data.rekaman?.contoh && data.rekaman.versi !== VERSI_CONTOH)) return null
     return updateDoc(d.ref, { where: data.aksi === AKSI.ANTAR ? 'Rumah' : 'Office', rekaman: rekamanContoh(data, i) }).catch(() => {})
   }))
   const ada = riwayatSnap ? riwayatSnap.size : 0
