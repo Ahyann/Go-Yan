@@ -1,5 +1,5 @@
 // Gambar kecil bentuk rute untuk daftar riwayat. SVG murni (tanpa tile peta) supaya daftar tetap ringan saat dibuka.
-export default function RuteMini({ data, ikonAwal, lebar = 62, tinggi = 54 }) {
+export default function RuteMini({ data, ikonAwal, lebar = 62, tinggi = 54, dariJemput = false }) {
   const titik = data.jalur.length > 1 ? data.jalur : [data.jemput, data.antar].filter(Boolean)
   const semua = [...titik, data.antar].filter(Boolean)
   if (semua.length === 0) return null
@@ -10,7 +10,9 @@ export default function RuteMini({ data, ikonAwal, lebar = 62, tinggi = 54 }) {
   const skala = Math.min((lebar - tepi * 2) / (kanan - kiri || 1e-5), (tinggi - tepi * 2) / (atas - bawah || 1e-5))
   const xy = (p) => [lebar / 2 + (p[1] - (kiri + kanan) / 2) * skala, tinggi / 2 - (p[0] - (bawah + atas) / 2) * skala]
   const garis = titik.map((p) => xy(p).map((n) => n.toFixed(1)).join(',')).join(' ')
-  const awal = titik[0] && xy(titik[0])
+  // akun penumpang menaruh ikonnya di titik jemput, akun ojek di titik berangkat
+  const mula = (dariJemput && data.jemput) || titik[0]
+  const awal = mula && xy(mula)
   const akhir = data.antar && xy(data.antar)
   const tempat = data.tempatAntar
   return (

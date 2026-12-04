@@ -43,6 +43,9 @@ export const STATUS_OJEK = [
 
 export const STATUS_OJEK_AWAL = 'siap'
 
+// selama status ini motor tidak berpindah: di peta riwayat tampil sebagai titik, bukan garis
+export const STATUS_DIAM = ['siap', 'tunggu', 'bensin']
+
 export function ambilStatusOjek(id) {
   return STATUS_OJEK.find((s) => s.id === id) || STATUS_OJEK[0]
 }

@@ -2,19 +2,19 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { MapContainer, TileLayer, Marker, Polyline } from 'react-leaflet'
+import { MapContainer, TileLayer, Marker, Polyline, useMap } from 'react-leaflet'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useProfilIkon } from '../lib/useProfilIkon'
 import { STATUS_BAYAR, formatRupiah } from '../lib/constants'
-import { STATUS_OJEK, ambilStatusOjek } from '../lib/statusOjek'
-import { bacaPerjalanan, teksJam, teksJarak } from '../lib/rekamPerjalanan'
+import { STATUS_OJEK, STATUS_DIAM, ambilStatusOjek } from '../lib/statusOjek'
+import { bacaPerjalanan, petaWaktu, teksJam, teksJarak } from '../lib/rekamPerjalanan'
 import RuteMini from './RuteMini.jsx'
 import { useRapikanRute } from '../lib/rapikanRute'
 
 const TEKS = {
-  id: { ringkas: 'RINGKAS', waktu: 'WAKTU', chat: 'CHAT', jarak: 'JARAK', durasi: 'DURASI', rata: 'RATA-RATA', menit: 'mnt', tarif: 'Tarif', status: 'Status', lunas: 'LUNAS', belum: 'BELUM', habis: 'WAKTUNYA HABIS DI MANA', tanpaRute: 'Live location tidak nyala, jadi rute tidak terekam', tanpaChat: 'Tidak ada chat di perjalanan ini', foto: 'Foto', suara: 'Pesan suara', kembali: 'Kembali', ulang: 'PUTAR RUTE' },
-  en: { ringkas: 'SUMMARY', waktu: 'TIME', chat: 'CHAT', jarak: 'DISTANCE', durasi: 'DURATION', rata: 'AVERAGE', menit: 'min', tarif: 'Fare', status: 'Status', lunas: 'PAID', belum: 'UNPAID', habis: 'WHERE THE TIME WENT', tanpaRute: 'Live location was off, so no route was recorded', tanpaChat: 'No chat during this ride', foto: 'Photo', suara: 'Voice note', kembali: 'Back', ulang: 'REPLAY ROUTE' },
+  id: { ringkas: 'RINGKAS', waktu: 'WAKTU', chat: 'CHAT', jarak: 'JARAK', durasi: 'DURASI', rata: 'RATA-RATA', menit: 'mnt', tarif: 'Tarif', status: 'Status', lunas: 'LUNAS', belum: 'BELUM', habis: 'WAKTUNYA HABIS DI MANA', tanpaRute: 'Live location tidak nyala, jadi rute tidak terekam', tanpaChat: 'Tidak ada chat di perjalanan ini', foto: 'Foto', suara: 'Pesan suara', kembali: 'Kembali', diam: 'diam', jalan: 'jalan', ulang: 'PUTAR RUTE' },
+  en: { ringkas: 'SUMMARY', waktu: 'TIME', chat: 'CHAT', jarak: 'DISTANCE', durasi: 'DURATION', rata: 'AVERAGE', menit: 'min', tarif: 'Fare', status: 'Status', lunas: 'PAID', belum: 'UNPAID', habis: 'WHERE THE TIME WENT', tanpaRute: 'Live location was off, so no route was recorded', tanpaChat: 'No chat during this ride', foto: 'Photo', suara: 'Voice note', kembali: 'Back', diam: 'stopped', jalan: 'moving', ulang: 'REPLAY ROUTE' },
 }
 
 const ikonKarakter = (file) => L.divIcon({
@@ -65,18 +65,32 @@ function GarisRute({ posisi, putaran }) {
   return <Polyline ref={ref} positions={posisi} pathOptions={{ color: '#5ED0FF', weight: 5 }} interactive={false} />
 }
 
-// potong jalur per status, tiap potongan menyambung ke titik pertama potongan berikutnya
-function potongPerStatus(jalur) {
-  const hasil = []
-  jalur.forEach((p) => {
-    const akhir = hasil[hasil.length - 1]
-    if (akhir && akhir.k === p[2]) akhir.titik.push([p[0], p[1]])
-    else {
-      if (akhir) akhir.titik.push([p[0], p[1]])
-      hasil.push({ k: p[2], titik: [[p[0], p[1]]] })
-    }
+// Keterangan di peta tab Waktu, hanya untuk status yang sedang dipilih di daftar
+function ikonKeterangan(g, lang, satuan) {
+  const st = ambilStatusOjek(g.id)
+  const menit = Math.max(1, Math.round((g.sampai - g.dari) / 60000))
+  return L.divIcon({
+    className: '',
+    iconSize: [0, 0],
+    html: `<div style="position:absolute;left:0;bottom:16px;transform:translateX(-50%);padding:5px 8px;white-space:nowrap;background:${st.warna};color:${st.teks};border:2px solid #04192A;font:700 11px/1.2 'JetBrains Mono',monospace;box-shadow:0 3px 10px rgba(0,0,0,.5)">${st.nama[lang]} · ${menit} ${satuan}</div>`,
   })
-  return hasil
+}
+
+// kotak penanda tempat motor berhenti; yang dipilih lebih besar
+const ikonBerhenti = (warna, besar) => {
+  const u = besar ? 18 : 12
+  return L.divIcon({ className: '', iconSize: [u, u], html: `<div style="width:${u}px;height:${u}px;box-sizing:border-box;background:${warna};border:3px solid #04192A"></div>` })
+}
+
+// peta mengikuti status yang dipilih: ruas jalan dibingkai, titik berhenti didekati
+function FokusPeta({ bagian, aktif, semua }) {
+  const map = useMap()
+  useEffect(() => {
+    if (!aktif) map.flyToBounds(semua, { padding: [48, 48], maxZoom: 17, duration: 0.6 })
+    else if (bagian?.garis) map.flyToBounds(L.latLngBounds(bagian.garis), { padding: [60, 60], maxZoom: 16, duration: 0.6 })
+    else if (bagian?.titik) map.flyTo(bagian.titik, 15, { duration: 0.6 })
+  }, [bagian, aktif])
+  return null
 }
 
 export default function DetailPerjalanan({ item, asal, onTutup }) {
@@ -109,6 +123,10 @@ export default function DetailPerjalanan({ item, asal, onTutup }) {
   const ikonAwal = ojek ? ikonAhyan : ikonFajri
   const jalur = useMemo(() => data.jalur.map((p) => [p[0], p[1]]), [data])
   const adaRute = jalur.length > 1
+  const waktu = useMemo(() => petaWaktu(data), [data])
+  const [pilih, setPilih] = useState(0) // status yang dijelaskan di peta pada tab Waktu
+  const dipilih = waktu.bagian[pilih]
+  const statusPilih = data.status[pilih]
   // akun ojek mulai dari titik pertama rute, akun penumpang dari titik jemput
   const awal = ojek ? jalur[0] || data.jemput : data.jemput || jalur[0]
   const batas = useMemo(() => L.latLngBounds([...jalur, data.jemput, data.antar].filter(Boolean)), [jalur, data])
@@ -139,15 +157,23 @@ export default function DetailPerjalanan({ item, asal, onTutup }) {
     <div ref={layarRef} data-popup className={menutup ? 'detail-trip detail-trip-tutup' : 'detail-trip'} style={s.layar} role="dialog" aria-modal="true">
       <div style={s.kolom}>
         <div style={s.peta}>
-          <div style={s.petaCadangan}><RuteMini data={data} ikonAwal={ikonAwal} lebar={300} tinggi={220} /></div>
+          <div style={s.petaCadangan}><RuteMini data={data} ikonAwal={ikonAwal} lebar={300} tinggi={220} dariJemput={!ojek} /></div>
           {petaSiap && (
             <MapContainer bounds={batas} boundsOptions={{ padding: [48, 48], maxZoom: 17 }} zoomControl={false} attributionControl={false} style={s.leaflet}>
               <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/256/{z}/{x}/{y}.png?key=${import.meta.env.VITE_MAPTILER_KEY}`} maxZoom={20} />
               {adaRute && <Polyline positions={jalur} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.85 }} interactive={false} />}
               {adaRute && tab !== 'waktu' && <GarisRute posisi={jalur} putaran={putaran} />}
-              {adaRute && tab === 'waktu' && potongPerStatus(data.jalur).map((g, i) => (
-                <Polyline key={i} positions={g.titik} pathOptions={{ color: STATUS_OJEK[g.k]?.warna || '#5ED0FF', weight: 5 }} interactive={false} />
+              <FokusPeta bagian={dipilih} aktif={tab === 'waktu'} semua={batas} />
+              {adaRute && tab === 'waktu' && waktu.garis.map((g, i) => (
+                <Polyline key={i} positions={g.titik} pathOptions={{ color: STATUS_OJEK[g.k]?.warna || '#5ED0FF', weight: 4, opacity: 0.35 }} interactive={false} />
               ))}
+              {tab === 'waktu' && dipilih?.garis && (
+                <Polyline key={`p${pilih}`} positions={dipilih.garis} pathOptions={{ color: ambilStatusOjek(statusPilih.id).warna, weight: 7 }} interactive={false} />
+              )}
+              {tab === 'waktu' && waktu.bagian.map((b, i) => (b.diam && b.titik
+                ? <Marker key={`b${i}`} position={b.titik} icon={ikonBerhenti(ambilStatusOjek(data.status[i].id).warna, i === pilih)} interactive={false} zIndexOffset={i === pilih ? 900 : 700} />
+                : null))}
+              {tab === 'waktu' && dipilih?.titik && <Marker key={`k${pilih}`} position={dipilih.titik} icon={ikonKeterangan(statusPilih, lang, x.menit)} interactive={false} zIndexOffset={1000} />}
               {awal && <Marker position={awal} icon={ikon.awal} interactive={false} zIndexOffset={500} />}
               {data.antar && <Marker position={data.antar} icon={ikon.akhir} interactive={false} />}
             </MapContainer>
@@ -200,11 +226,11 @@ export default function DetailPerjalanan({ item, asal, onTutup }) {
                 </div>
                 <div style={s.daftarWaktu}>
                   {data.status.map((g, i) => (
-                    <div key={i} style={{ ...s.baris, ...s.barisWaktu }}>
+                    <button key={i} type="button" className="tekan" aria-pressed={i === pilih} onClick={() => setPilih(i)} style={{ ...s.baris, ...s.barisWaktu, ...(i === pilih ? { background: 'rgba(94, 208, 255, 0.12)', boxShadow: `inset 0 0 0 1px ${ambilStatusOjek(g.id).warna}` } : null) }}>
                       <span style={{ ...s.bulat, borderRadius: 0, background: ambilStatusOjek(g.id).warna }} />
-                      <span style={s.tumbuh}>{ambilStatusOjek(g.id).nama[lang]}<span style={s.rentang}>{teksJam(g.dari)} - {teksJam(g.sampai)}</span></span>
+                      <span style={s.tumbuh}>{ambilStatusOjek(g.id).nama[lang]}<span style={s.rentang}>{teksJam(g.dari)} - {teksJam(g.sampai)} · {STATUS_DIAM.includes(g.id) ? x.diam : x.jalan}</span></span>
                       <b>{Math.max(1, Math.round((g.sampai - g.dari) / 60000))} {x.menit}</b>
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -267,7 +293,7 @@ const s = {
   redup: { fontSize: 12.5, color: 'var(--text-dim)' },
   batang: { display: 'flex', gap: 2, height: 14, flexShrink: 0, margin: '4px 0' },
   daftarWaktu: { flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' },
-  barisWaktu: { flex: '1 0 38px' },
+  barisWaktu: { flex: '1 0 38px', width: '100%', padding: '0 8px', textAlign: 'left', fontFamily: 'inherit', background: 'transparent', border: 'none', borderRadius: 0 },
   rentang: { display: 'block', fontFamily: 'var(--font-data)', fontSize: 11, color: 'var(--text-dim)' },
   chat: { flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: GARIS },
   // sisa ruang dibagi rata di antara gelembung (margin auto), jadi chat yang sedikit tidak menyisakan kekosongan besar

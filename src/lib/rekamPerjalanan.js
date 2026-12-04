@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { LOKASI_OFFICE, LOKASI_UPN, RUMAH_AHYAN, RUMAH_FAJRI, STATUS_PERMINTAAN } from './constants'
-import { STATUS_OJEK, STATUS_OJEK_AWAL } from './statusOjek'
+import { STATUS_OJEK, STATUS_OJEK_AWAL, STATUS_DIAM } from './statusOjek'
 import { titikPermintaan } from './titikPermintaan'
 import { useLokasiOjek } from './useLokasiOjek'
 import { usePesanOjek } from './usePesanOjek'
@@ -132,3 +132,33 @@ export function bacaPerjalanan(r, lang) {
 
 export const teksJarak = (meter, lang) => `${(meter / 1000).toLocaleString(lang === 'id' ? 'id-ID' : 'en-US', { maximumFractionDigits: 1 })} km`
 export const teksJam = (t) => new Date(t).toTimeString().slice(0, 5)
+
+// Susunan untuk peta tab Waktu: garis hanya untuk status yang berjalan, status diam menjadi titik berhenti
+export function petaWaktu(data) {
+  const diam = (k) => STATUS_DIAM.includes(STATUS_OJEK[k]?.id)
+  // titik GPS yang terekam selagi diam (goyangan GPS) ikut warna jalan sebelumnya, atau sesudahnya kalau di awal
+  const pertama = data.jalur.find((p) => !diam(p[2]))?.[2] ?? 1
+  let terakhir = pertama
+  const garis = []
+  data.jalur.forEach((p) => {
+    if (!diam(p[2])) terakhir = p[2]
+    const akhir = garis[garis.length - 1]
+    if (akhir?.k === terakhir) akhir.titik.push([p[0], p[1]])
+    else {
+      akhir?.titik.push([p[0], p[1]])
+      garis.push({ k: terakhir, titik: [[p[0], p[1]]] })
+    }
+  })
+  // satu keterangan per status, urutannya sama dengan data.status: titik berhentinya, atau ruas yang dilalui
+  const sisa = [...garis]
+  let posisi = data.jalur[0] ? [data.jalur[0][0], data.jalur[0][1]] : data.jemput
+  const bagian = data.status.map((s) => {
+    if (STATUS_DIAM.includes(s.id)) return { diam: true, titik: posisi, garis: null }
+    const i = sisa.findIndex((g) => STATUS_OJEK[g.k]?.id === s.id)
+    if (i < 0) return { diam: false, titik: null, garis: null }
+    const [g] = sisa.splice(i, 1)
+    posisi = g.titik[g.titik.length - 1]
+    return { diam: false, titik: g.titik[Math.floor(g.titik.length / 2)], garis: g.titik }
+  })
+  return { garis, bagian }
+}

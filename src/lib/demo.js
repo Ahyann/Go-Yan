@@ -31,19 +31,23 @@ const RIWAYAT_CONTOH = Array.from({ length: 15 }, (_, i) => {
   return { ...trip, rekaman: rekamanContoh(trip, i) }
 })
 
-// Rekaman contoh hanya berisi kedua ujung: garisnya diisi rute jalan saat ditampilkan (lib/rapikanRute.js)
+// Rekaman contoh hanya berisi beberapa titik pokok: garisnya diisi rute jalan saat ditampilkan (lib/rapikanRute.js)
 function rekamanContoh(trip, i = 0) {
   const pulang = trip.aksi === AKSI.ANTAR
   const [a, b] = pulang ? [LOKASI_OFFICE, RUMAH_CONTOH] : [RUMAH_CONTOH, LOKASI_OFFICE]
   const mulai = new Date(`${trip.tanggal}T${trip.jam}:00`).getTime()
   const lama = [24, 31, 22, 27, 35][i % 5] // menit, dibuat beda-beda
   const t = (bagian) => mulai + Math.round(lama * bagian) * 60000
+  // titik berangkat ojek, sekitar 1 km dari titik jemput
+  const berangkat = [a[0] - 0.006, a[1] + 0.007]
   return {
     contoh: true,
+    versi: 2,
     rumah: pulang ? 'antar' : 'jemput',
     mulai,
     selesai: t(1),
-    jalur: [[...a, 0], [...b, 3]].map((p) => [p[0].toFixed(5), p[1].toFixed(5), p[2]].join(',')).join(';'),
+    // titik berangkat, titik jemput, tujuan: ke titik jemput berstatus menuju, sesudahnya mengantar
+    jalur: [[...berangkat, 1], [...a, 3], [...b, 3]].map((p) => [p[0].toFixed(5), p[1].toFixed(5), p[2]].join(',')).join(';'),
     status: [{ s: 'siap', t: t(0) }, { s: 'otw', t: t(0.25) }, { s: 'tunggu', t: t(0.45) }, { s: 'antar', t: t(0.58) }],
     chat: [
       { siapa: 'penumpang', teks: 'Aku udah di depan ya', waktu: t(0.37) },
@@ -126,7 +130,8 @@ export async function seedDataDemo() {
   // trip contoh versi lama (tanpa rute, atau rutenya belum memakai rumah acak) diperbarui
   await Promise.all((riwayatSnap?.docs || []).map((d, i) => {
     const data = d.data()
-    if (!['Kampus UPN', 'Kantor'].includes(data.where) || data.rekaman?.rumah) return null
+    const lama = ['Kampus UPN', 'Kantor'].includes(data.where) && !data.rekaman?.rumah
+    if (!lama && !(data.rekaman?.contoh && data.rekaman.versi !== 2)) return null
     return updateDoc(d.ref, { where: data.aksi === AKSI.ANTAR ? 'Rumah' : 'Office', rekaman: rekamanContoh(data, i) }).catch(() => {})
   }))
   const ada = riwayatSnap ? riwayatSnap.size : 0

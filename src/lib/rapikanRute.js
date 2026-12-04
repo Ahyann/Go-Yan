@@ -44,17 +44,6 @@ function minta(kunci, a, b) {
   )
 }
 
-// data contoh demo hanya punya dua ujung: warna statusnya dibagi menurut lama tiap status
-function warnaiContoh(jalur, status) {
-  const total = status.reduce((n, s) => n + s.sampai - s.dari, 0) || 1
-  const urutan = ['siap', 'otw', 'tunggu', 'antar']
-  return jalur.map((p, i) => {
-    let sisa = (i / jalur.length) * total
-    const s = status.find((x) => (sisa -= x.sampai - x.dari) < 0) || status[status.length - 1]
-    return [p[0], p[1], Math.max(0, urutan.indexOf(s?.id))]
-  })
-}
-
 function susun(data) {
   if (!data || data.jalur.length < 2) return data
   const hasil = [data.jalur[0]]
@@ -73,7 +62,7 @@ function susun(data) {
     hasil.push(b)
   }
   if (!berubah) return data
-  const jalur = data.contoh ? warnaiContoh(hasil, data.status) : hasil
+  const jalur = hasil
   return { ...data, jalur, jarak: jalur.reduce((n, p, i) => (i ? n + jarakMeter(jalur[i - 1], p) : 0), 0) }
 }
 

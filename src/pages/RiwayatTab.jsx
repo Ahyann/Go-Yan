@@ -141,7 +141,7 @@ export default function RiwayatTab({ riwayat }) {
                   className={data ? 'naik-masuk kartu-buka' : 'naik-masuk'}
                   style={{ ...s.item, ...(data ? s.itemBisaBuka : null), '--i': Math.min(i, 8) + 3 }}
                 >
-                  {data ? <RuteMini data={data} ikonAwal={ikonFajri} /> : <span style={{ ...s.itemKotak, background: lunas ? 'var(--glow-blue)' : '#FF4C4C' }} />}
+                  {data ? <RuteMini data={data} ikonAwal={ikonFajri} dariJemput /> : <span style={{ ...s.itemKotak, background: lunas ? 'var(--glow-blue)' : '#FF4C4C' }} />}
                   <div style={s.itemTengah}>
                     <div style={s.itemDesc}>
                       {data ? `${data.namaJemput} → ${data.namaAntar}` : `${r.aksi === 'jemput' ? t.jemput : t.antar} · ${r.where}`}
