@@ -96,9 +96,13 @@ export function ambilRekaman(permintaan) {
     jemput: { lat: titik.jemput[0], lng: titik.jemput[1] },
     antar: { lat: titik.antar[0], lng: titik.antar[1] },
   }
+  return hasil
+}
+
+// Dibuang baru setelah pesanan benar-benar tertutup, supaya slide selesai yang gagal bisa diulang tanpa kehilangan rute
+export function hapusRekaman() {
   rekaman = null
   simpan()
-  return hasil
 }
 
 const TEMPAT = [

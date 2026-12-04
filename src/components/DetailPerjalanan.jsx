@@ -202,7 +202,7 @@ export default function DetailPerjalanan({ item, asal, onTutup }) {
           {tab === 'ringkas' && (
             <div style={s.isi}>
               <div style={s.tiga}>
-                {[[x.jarak, adaRute ? teksJarak(data.jarak, lang) : '-'], [x.durasi, `${data.durasi} ${x.menit}`], [x.rata, adaRute ? `${Math.round(rata)} km/j` : '-']].map(([k, v]) => (
+                {[[x.jarak, adaRute ? teksJarak(data.jarak, lang) : '-'], [x.durasi, `${data.durasi} ${x.menit}`], [x.rata, adaRute ? `${Math.round(rata)} ${lang === 'id' ? 'km/j' : 'km/h'}` : '-']].map(([k, v]) => (
                   <div key={k} style={s.kotak}><span style={s.kecil}>{k}</span><b style={s.angka}>{v}</b></div>
                 ))}
               </div>

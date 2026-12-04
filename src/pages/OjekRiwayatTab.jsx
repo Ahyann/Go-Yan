@@ -82,7 +82,7 @@ export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat,
   return (
     <main style={s.wrap}>
       <div style={s.sectionHead}>
-        <div>
+        <div style={s.judulBlok}>
           <div style={s.eyebrow}>{t.riwayatEyebrow}</div>
           <h1 style={s.title}>{isDemo ? t.riwayatTitleOjekDemo : t.riwayatTitleOjek}</h1>
         </div>
@@ -138,7 +138,7 @@ export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat,
                 onPointerDown={(e) => { tekanRef.current = e.clientX }}
                 // geseran untuk Edit / Hapus tidak dihitung sebagai ketukan
                 onClick={data ? (e) => { if (Math.abs(e.clientX - tekanRef.current) < 8) setDetail({ id: r.id, asal: e.currentTarget }) } : undefined}
-                onKeyDown={data ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setDetail({ id: r.id, asal: e.currentTarget }) } : undefined}
+                onKeyDown={data ? (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); setDetail({ id: r.id, asal: e.currentTarget }) } } : undefined}
               >
                 {data
                   ? <RuteMini data={data} ikonAwal={ikonAhyan} lebar={58} tinggi={52} />
@@ -147,7 +147,7 @@ export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat,
                   <div style={s.itemDesc}>{data ? `${data.namaJemput} → ${data.namaAntar}` : `${r.aksi === 'jemput' ? t.jemput : t.antar} · ${r.where}`}</div>
                   <div style={s.itemWaktu}>
                     <span>{Number(r.tanggal.split('-')[2])} {t.namaBulanPendek[Number(r.tanggal.split('-')[1]) - 1]} · {r.jam}</span>
-                    {data && data.jalur.length > 1 && <span> · {teksJarak(data.jarak, lang)}</span>}
+                    {data && data.jalur.length > 1 && <span style={s.itemJarak}>{teksJarak(data.jarak, lang)}</span>}
                   </div>
                 </div>
                 <div style={s.kartuKanan}>
@@ -243,7 +243,9 @@ const s = {
   sakelar: { display: 'flex', border: '1px solid var(--blue-border)', background: 'rgba(1, 26, 41, 0.6)' },
   sakelarTombol: { flex: 1, padding: '9px 0', fontSize: 13, fontWeight: 700, letterSpacing: '0.04em', color: '#9FC3E8', background: 'transparent', border: 'none', borderRadius: 0 },
   sakelarAktif: { background: '#5ED0FF', color: '#04192A' },
-  sectionHead: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' },
+  sectionHead: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 10 },
+  // judul bahasa Inggris lebih panjang: boleh turun baris supaya tidak menabrak tombol bulan
+  judulBlok: { minWidth: 0 },
   eyebrow: { fontSize: 11, letterSpacing: '0.12em', color: 'var(--text-dim)', marginBottom: 4 },
   title: {
     fontFamily: 'var(--font-judul)',
@@ -252,9 +254,9 @@ const s = {
     letterSpacing: '1px',
     lineHeight: 1.3,
     marginTop: 2,
-    whiteSpace: 'nowrap',
   },
   bulanBtn: {
+    flexShrink: 0, whiteSpace: 'nowrap',
     fontSize: 13, fontWeight: 600, color: 'var(--text)',
     background: 'var(--card-blue)', border: '1px solid var(--blue-border)',
     borderRadius: 0, padding: '6px 12px',
@@ -328,6 +330,7 @@ const s = {
   panah: { flexShrink: 0, margin: '0 -2px 0 -4px', fontSize: 20, lineHeight: 1, color: 'var(--glow-blue)' },
   itemDesc: { fontSize: 13.5, fontWeight: 600, lineHeight: 1.3, color: '#FFFFFF' },
   itemWaktu: { marginTop: 4, fontFamily: 'var(--font-data)', fontSize: 11, lineHeight: 1.5, color: '#8FB4DC' },
+  itemJarak: { display: 'block' },
   itemTarif: { flexShrink: 0, fontFamily: 'var(--font-data)', fontSize: 13, fontWeight: 700, color: 'var(--text)', whiteSpace: 'nowrap' },
   // Tombol modern: latar cyan tipis, tulisan cyan, ikon centang
   lunasBtn: {

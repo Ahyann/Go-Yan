@@ -7,6 +7,8 @@ const KUNCI_SESI = [
   'goyan:menunggu-ojek',
   'goyan:permintaan-terakhir',
   'goyan:riwayat-chat',
+  'goyan:rekam-perjalanan',
+  'goyan:rute-riwayat',
   'goyan:slot-chat',
   'goyan:anim-diterima',
   'goyan:undo-lunas',

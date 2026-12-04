@@ -13,7 +13,7 @@ import { tampilkanMaintenance } from './lib/transisiDemo'
 import { bacaMaintenance, perangkatPemilik, tandaiPerangkatPemilik } from './lib/maintenance'
 import { ROLE, TARIF_PER_RIDE, STATUS_BAYAR, STATUS_PERMINTAAN } from './lib/constants'
 import { kosongkanRiwayatChat } from './lib/useRiwayatChat'
-import { ambilRekaman } from './lib/rekamPerjalanan'
+import { ambilRekaman, hapusRekaman } from './lib/rekamPerjalanan'
 
 // Lazy-load: Ojek & Penumpang gak pernah kepake bareng dalam satu sesi
 // (dipilih berdasarkan role sekali login), jadi gak perlu ikut kebawa
@@ -119,6 +119,7 @@ function AppIsi() {
       'selesai'
     )
     await selesai()
+    hapusRekaman()
     return info
   }
 
