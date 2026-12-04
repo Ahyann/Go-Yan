@@ -9,6 +9,7 @@ import RuteMini from '../components/RuteMini.jsx'
 import DetailPerjalanan from '../components/DetailPerjalanan.jsx'
 import { useProfilIkon } from '../lib/useProfilIkon'
 import { bacaPerjalanan, teksJarak } from '../lib/rekamPerjalanan'
+import { useRapikanRute } from '../lib/rapikanRute'
 
 // Paling banyak segini kotak yang digambar di panel tagihan, sisanya ditulis "+N".
 const MAKS_KOTAK = 20
@@ -17,6 +18,7 @@ export default function RiwayatTab({ riwayat }) {
   const { t, lang } = useLanguage()
   const { ikonFajri } = useProfilIkon()
   const [idDetail, setIdDetail] = useState(null)
+  const rapikan = useRapikanRute()
   const { isDemo } = useAuth()
   const [showBulan, setShowBulan] = useState(false)
 
@@ -128,7 +130,7 @@ export default function RiwayatTab({ riwayat }) {
           ) : (
             riwayatTerfilter.map((r, i) => {
               const lunas = r.statusBayar === STATUS_BAYAR.LUNAS
-              const data = bacaPerjalanan(r, lang)
+              const data = rapikan(bacaPerjalanan(r, lang))
               // perjalanan yang punya rekaman bisa dibuka; yang lama tampil seperti biasa
               const Baris = data ? 'button' : 'div'
               return (
@@ -137,7 +139,7 @@ export default function RiwayatTab({ riwayat }) {
                   type={data ? 'button' : undefined}
                   onClick={data ? () => setIdDetail(r.id) : undefined}
                   className={data ? 'naik-masuk tekan' : 'naik-masuk'}
-                  style={{ ...s.item, '--i': Math.min(i, 8) + 3 }}
+                  style={{ ...s.item, ...(data ? s.itemBisaBuka : null), '--i': Math.min(i, 8) + 3 }}
                 >
                   {data ? <RuteMini data={data} ikonAwal={ikonFajri} /> : <span style={{ ...s.itemKotak, background: lunas ? 'var(--glow-blue)' : '#FF4C4C' }} />}
                   <div style={s.itemTengah}>
@@ -153,6 +155,7 @@ export default function RiwayatTab({ riwayat }) {
                     <div style={s.itemTarif}>{formatRupiah(r.tarif)}</div>
                     <div style={lunas ? s.statusLunas : s.statusBelum}>{lunas ? t.lunas : t.belum}</div>
                   </div>
+                  {data && <span aria-hidden="true" style={s.buka}>›</span>}
                 </Baris>
               )
             })
@@ -247,6 +250,9 @@ const s = {
   kosong: { fontSize: 13.5, color: 'var(--text-dim)', textAlign: 'center', padding: '20px 0' },
   daftar: { display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 },
   item: { width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 12, minHeight: 66, padding: '8px 10px', background: 'var(--panel)', border: '1px solid var(--garis)', borderRadius: 0, textAlign: 'left', color: 'inherit', fontFamily: 'inherit' },
+  // kartu yang bisa dibuka: bingkai cyan dan blok panah di tepi kanan, setinggi kartu
+  itemBisaBuka: { border: '1px solid var(--glow-blue)', paddingRight: 0, paddingTop: 0, paddingBottom: 0, cursor: 'pointer' },
+  buka: { alignSelf: 'stretch', width: 28, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, lineHeight: 1, color: '#04192A', background: 'var(--glow-blue)' },
   itemKotak: { width: 8, height: 8, borderRadius: 0, flexShrink: 0, margin: '0 4px' },
   itemTengah: { flex: 1, minWidth: 0 },
   itemDesc: { fontSize: 14, fontWeight: 600, color: 'var(--text)' },

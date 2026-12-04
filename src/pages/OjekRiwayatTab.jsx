@@ -12,12 +12,14 @@ import RuteMini from '../components/RuteMini.jsx'
 import DetailPerjalanan from '../components/DetailPerjalanan.jsx'
 import { useProfilIkon } from '../lib/useProfilIkon'
 import { bacaPerjalanan, teksJarak } from '../lib/rekamPerjalanan'
+import { useRapikanRute } from '../lib/rapikanRute'
 
 export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat, onEditRiwayat, hanyaBelum = false }) {
   const { t, lang } = useLanguage()
   const { isDemo } = useAuth()
   const { ikonAhyan } = useProfilIkon()
   const [idDetail, setIdDetail] = useState(null)
+  const rapikan = useRapikanRute()
   const [showBulan, setShowBulan] = useState(false)
   const [mode, setMode] = useState('trip') // sakelar Trip | Bensin
   const [itemEdit, setItemEdit] = useState(null)
@@ -123,15 +125,11 @@ export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat,
           riwayatBulanIni.map((r) => {
             const lunasTampak = r.statusBayar === STATUS_BAYAR.LUNAS && !tahan.has(r.id)
             const animasi = lunasTampak && baruLunas.has(r.id)
-            const data = bacaPerjalanan(r, lang)
+            const data = rapikan(bacaPerjalanan(r, lang))
             return (
             <SwipeableItem key={r.id} onDelete={() => onHapusRiwayat(r.id)} onEdit={() => setItemEdit(r)}>
-              {/* Tiket: blok tanggal di kiri (hijau saat lunas), garis putus-putus, jam dan info, lalu harga dan tombol bergaya konsol */}
+              {/* Tiket: gambar rute (kalau terekam), jam dan tanggal, info, lalu harga dan tombol bergaya konsol */}
               <div className={animasi ? 'riwayat-lunas' : undefined} style={s.tiket}>
-                <div style={{ ...s.blokTanggal, background: lunasTampak ? '#0B4A33' : '#0B4466', transition: 'background 0.3s' }}>
-                  <span style={s.tanggalAngka}>{Number(r.tanggal.split('-')[2])}</span>
-                  <span style={s.tanggalBulan}>{t.namaBulanPendek[Number(r.tanggal.split('-')[1]) - 1]}</span>
-                </div>
                 {data && (
                   <button type="button" className="tekan" style={s.ruteTombol} onClick={() => setIdDetail(r.id)} aria-label={lang === 'id' ? 'Lihat rute' : 'View route'}>
                     <RuteMini data={data} ikonAwal={ikonAhyan} lebar={56} tinggi={52} />
@@ -141,7 +139,10 @@ export default function OjekRiwayatTab({ riwayat, onTandaiLunas, onHapusRiwayat,
                   <div style={s.tiketBaris}>
                     <span style={s.itemJam}>
                       {r.jam}
-                      {data && data.jalur.length > 1 && <span style={s.ruteJarak}>{teksJarak(data.jarak, lang)}</span>}
+                      <span style={s.ruteJarak}>
+                        {Number(r.tanggal.split('-')[2])} {t.namaBulanPendek[Number(r.tanggal.split('-')[1]) - 1]}
+                        {data && data.jalur.length > 1 ? ` · ${teksJarak(data.jarak, lang)}` : ''}
+                      </span>
                     </span>
                     <span style={s.itemTarif}>{formatRupiah(r.tarif).replace(/^Rp\s?/, '')}</span>
                   </div>
@@ -261,11 +262,8 @@ const s = {
   ringkasanRow: { display: 'flex', gap: 8 },
   kartuRingkas: { position: 'relative', flex: 1, minWidth: 0, background: 'var(--card-blue)', border: '1px solid var(--blue-border)', overflow: 'hidden' },
   tiket: { display: 'flex', alignItems: 'stretch', background: 'var(--card-blue)', border: '1px solid var(--blue-border)' },
-  blokTanggal: { width: 48, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, borderRight: '1px dashed rgba(2,18,29,0.9)' },
-  tanggalAngka: { fontSize: 18, fontWeight: 700, color: '#FFFFFF', lineHeight: 1 },
-  tanggalBulan: { fontSize: 11, fontWeight: 600, color: '#9FD6F0' },
   ruteTombol: { flexShrink: 0, alignSelf: 'stretch', display: 'flex', alignItems: 'center', padding: '0 0 0 8px', background: 'transparent', border: 'none', borderRadius: 0 },
-  ruteJarak: { marginLeft: 8, fontSize: 11, fontWeight: 400, color: '#8FB4DC' },
+  ruteJarak: { marginLeft: 8, whiteSpace: 'nowrap', fontSize: 11, fontWeight: 400, color: '#8FB4DC' },
   lunasRingkas: { width: 34, justifyContent: 'center', padding: 0 },
   tiketIsi: { flex: 1, minWidth: 0, padding: '11px 11px 11px 12px' },
   tiketBaris: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

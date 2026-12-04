@@ -10,6 +10,7 @@ import { STATUS_BAYAR, formatRupiah } from '../lib/constants'
 import { STATUS_OJEK, ambilStatusOjek } from '../lib/statusOjek'
 import { bacaPerjalanan, cariTempat, teksJam, teksJarak } from '../lib/rekamPerjalanan'
 import RuteMini from './RuteMini.jsx'
+import { useRapikanRute } from '../lib/rapikanRute'
 
 const TEKS = {
   id: { ringkas: 'RINGKAS', waktu: 'WAKTU', chat: 'CHAT', jarak: 'JARAK', durasi: 'DURASI', rata: 'RATA-RATA', menit: 'mnt', tarif: 'Tarif', status: 'Status', lunas: 'LUNAS', belum: 'BELUM', habis: 'WAKTUNYA HABIS DI MANA', tanpaRute: 'Live location tidak nyala, jadi rute tidak terekam', tanpaChat: 'Tidak ada chat di perjalanan ini', foto: 'Foto', suara: 'Pesan suara', kembali: 'Kembali', ulang: 'PUTAR RUTE' },
@@ -48,7 +49,7 @@ function GarisRute({ posisi, putaran }) {
       { duration: 1100, easing: 'cubic-bezier(0.65, 0, 0.35, 1)' }
     )
     return () => anim.cancel()
-  }, [putaran])
+  }, [putaran, posisi.length])
   return <Polyline ref={ref} positions={posisi} pathOptions={{ color: '#5ED0FF', weight: 5 }} interactive={false} />
 }
 
@@ -71,7 +72,8 @@ export default function DetailPerjalanan({ item, onTutup }) {
   const x = TEKS[lang] || TEKS.en
   const { isDemo, role } = useAuth()
   const { ikonAhyan, ikonFajri } = useProfilIkon()
-  const data = useMemo(() => bacaPerjalanan(item, lang), [item, lang])
+  const rapikan = useRapikanRute()
+  const data = useMemo(() => rapikan(bacaPerjalanan(item, lang)), [item, lang, rapikan])
   const [tab, setTab] = useState('ringkas')
   const [petaSiap, setPetaSiap] = useState(false)
   const [menutup, setMenutup] = useState(false)

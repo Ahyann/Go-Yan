@@ -30,14 +30,14 @@ const RIWAYAT_CONTOH = Array.from({ length: 15 }, (_, i) => ({
 
 function rekamanContoh(i) {
   const [a, b] = i % 2 ? [LOKASI_OFFICE, RUMAH_FAJRI] : [RUMAH_FAJRI, LOKASI_OFFICE]
-  // jalur berundak antara dua titik, status berganti di sepanjang jalan
-  const sudut = [[0, 0], [0, 0.18], [0.3, 0.18], [0.3, 0.45], [0.65, 0.45], [0.65, 0.72], [1, 0.72], [1, 1]]
-  const jalur = sudut.map(([y, x], n) => [(a[0] + (b[0] - a[0]) * y).toFixed(5), (a[1] + (b[1] - a[1]) * x).toFixed(5), n < 2 ? 0 : n < 4 ? 1 : 3].join(',')).join(';')
+  // hanya kedua ujungnya: garisnya diisi rute jalan saat ditampilkan (lib/rapikanRute.js)
+  const jalur = [[...a, 0], [...b, 3]].map((p) => p.join(',')).join(';')
   const mulai = new Date()
   mulai.setDate(mulai.getDate() - (1 + Math.floor(i * 1.4)))
   mulai.setHours(i % 2 ? 16 : 7, i % 2 ? 16 : 0, 0, 0)
   const t = (menit) => mulai.getTime() + menit * 60000
   return {
+    contoh: true,
     mulai: t(0),
     selesai: t(24),
     jalur,
@@ -120,6 +120,13 @@ export async function seedDataDemo() {
   setDoc(doc(db, 'state', 'jadwalMingguan_demo'), { ...buatJadwalDemo(), kodeMinggu: kodeMinggu() }).catch(() => {})
 
   const riwayatSnap = await getDocs(collection(db, 'riwayat_demo')).catch(() => null)
+  // rekaman contoh versi lama (jalurnya karangan, tidak mengikuti jalan) diganti dengan yang baru
+  await Promise.all((riwayatSnap?.docs || []).map((d) => {
+    const r = d.data().rekaman
+    if (!r || r.contoh || r.chat?.[0]?.teks !== 'Aku udah di depan ya' || r.jalur?.split(';').length !== 8) return null
+    const [a, b] = [r.jemput, r.antar].map((p) => [p.lat, p.lng, 0])
+    return updateDoc(d.ref, { 'rekaman.contoh': true, 'rekaman.jalur': `${a.join(',')};${b[0]},${b[1]},3` }).catch(() => {})
+  }))
   const ada = riwayatSnap ? riwayatSnap.size : 0
   if (riwayatSnap && ada >= RIWAYAT_CONTOH.length) {
     // data demo lama yang trip belum dibayarnya kurang dari target: trip lunas yang terbaru dikembalikan jadi belum dibayar

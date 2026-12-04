@@ -124,7 +124,7 @@ export function bacaPerjalanan(r, lang) {
   const lain = r.where || (id ? 'Titik' : 'Point')
   const namaJemput = cariTempat(jemput)?.nama[lang] || (r.aksi === 'jemput' ? lain : id ? 'Titik jemput' : 'Pickup')
   const namaAntar = cariTempat(antar)?.nama[lang] || (r.aksi === 'antar' ? lain : id ? 'Tujuan' : 'Destination')
-  return { jalur, jemput, antar, jarak, durasi, status, chat: d.chat || [], mulai: d.mulai, selesai: d.selesai, namaJemput, namaAntar }
+  return { contoh: Boolean(d.contoh), jalur, jemput, antar, jarak, durasi, status, chat: d.chat || [], mulai: d.mulai, selesai: d.selesai, namaJemput, namaAntar }
 }
 
 export const teksJarak = (meter, lang) => `${(meter / 1000).toLocaleString(lang === 'id' ? 'id-ID' : 'en-US', { maximumFractionDigits: 1 })} km`
