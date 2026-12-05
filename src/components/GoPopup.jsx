@@ -1,13 +1,15 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import L from 'leaflet'
-import { AKSI, TITIK_TURUN } from '../lib/constants'
+import { AKSI, TARIF_PER_RIDE, TITIK_TURUN } from '../lib/constants'
 import { useLanguage } from '../context/LanguageContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useLockBodyScroll } from '../lib/useLockBodyScroll'
 import { useRumah } from '../lib/useRumah'
 import { useRumahOjek } from '../lib/useRumahOjek'
 import { useProfilIkon } from '../lib/useProfilIkon'
+import { ruteHarian, tarifDariJarak } from '../lib/tarif'
+import { jarakMeter } from '../lib/rekamPerjalanan'
 import { perkirakanDurasi, waktuDariJam } from '../lib/estimasiWaktu'
 import TimeWheelPicker from './TimeWheelPicker.jsx'
 import { playGoBuka, playGoTutup } from '../lib/sound'
@@ -124,6 +126,7 @@ export default function GoPopup({ onClose, onSubmit }) {
   const [sinyalLihat, setSinyalLihat] = useState(0)
   const inputRef = useRef(null)
   const [rute, setRute] = useState(null) // rute jemput -> tujuan untuk pratinjau
+  const [gagalRute, setGagalRute] = useState('') // kunci rute yang gagal diambil
   const kendaliCari = useRef(null)
 
   // Lokasi Fajri sebagai patokan di peta, hanya selama tombolnya menyala dan popup terbuka
@@ -251,6 +254,7 @@ export default function GoPopup({ onClose, onSubmit }) {
   const latA = antar.titik?.[0]
   const lngA = antar.titik?.[1]
   const siapRute = latJ != null && latA != null && !aktif && !konfirmasi
+  const kunciRute = `${latJ},${lngJ};${latA},${lngA}`
   useEffect(() => {
     if (!siapRute) {
       setRute(null)
@@ -261,19 +265,25 @@ export default function GoPopup({ onClose, onSubmit }) {
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
       .then((d) => {
         const j = d?.routes?.[0]
-        if (!j?.geometry?.coordinates?.length) { setRute(null); return }
-        setRute({ garis: j.geometry.coordinates.map(([ln, lt]) => [lt, ln]), jarak: j.distance, durasiOsrm: j.duration })
+        if (!j?.geometry?.coordinates?.length) { setRute(null); setGagalRute(kunciRute); return }
+        setRute({ kunci: kunciRute, garis: j.geometry.coordinates.map(([ln, lt]) => [lt, ln]), jarak: j.distance, durasiOsrm: j.duration })
       })
-      .catch(() => { if (!kendali.signal.aborted) setRute(null) })
+      .catch(() => { if (!kendali.signal.aborted) { setRute(null); setGagalRute(kunciRute) } })
     return () => kendali.abort()
   }, [siapRute, latJ, lngJ, latA, lngA])
-  const lihatRute = Boolean(rute) && siapRute
+  // rute lama tidak dipakai begitu titiknya berubah, supaya tarif tidak memakai jarak yang salah
+  const lihatRute = siapRute && rute?.kunci === kunciRute
+  // layanan rute tidak menjawab: jarak diperkirakan dari garis lurus supaya pesanan tetap bisa dikirim
+  const jarakRute = lihatRute ? rute.jarak : siapRute && gagalRute === kunciRute ? jarakMeter(jemput.titik, antar.titik) * 1.35 : null
+  const tarif = !siapRute ? null : ruteHarian(jemput.titik, antar.titik, rumah) ? TARIF_PER_RIDE : jarakRute != null ? tarifDariJarak(jarakRute) : null
+  const menit = lihatRute ? Math.max(1, Math.round(perkirakanDurasi(rute.durasiOsrm, waktuDariJam(waktu)) / 60)) : null
+  const angkaTarif = tarif == null ? '...' : tarif.toLocaleString('id-ID')
 
   const kolomKonfirmasi = konfirmasi?.kolom || null
   const fokusPeta = kolomKonfirmasi || aktif || 'jemput'
   const titikPeta = nilaiKolom(fokusPeta).titik
   const sama = jemput.jenis === antar.jenis && (jemput.jenis === 'office' || jemput.jenis === 'rumah')
-  const bisaKirim = Boolean(jemput.titik && antar.titik) && !sama && !konfirmasi
+  const bisaKirim = Boolean(jemput.titik && antar.titik) && !sama && !konfirmasi && tarif != null
 
   function handleKirim() {
     if (!bisaKirim || menutup) return
@@ -287,6 +297,7 @@ export default function GoPopup({ onClose, onSubmit }) {
       waktu,
       titik: keTitik(jemput),
       titikTujuan: keTitik(antar),
+      tarif,
     })
     // Pesanan langsung dikirim; popup menutup dengan transisi yang sama dengan batal (bunyi kirim dimainkan pemanggil)
     akhiri(false)
@@ -418,20 +429,37 @@ export default function GoPopup({ onClose, onSubmit }) {
               </div>
             </div>
           ) : (
-            !aktif && (lihatRute ? (
-              <div style={s.labelPeta}>
-                <span style={{ color: '#5ED0FF' }}>{rute.jarak >= 1000 ? `${(rute.jarak / 1000).toFixed(1)} KM` : `${Math.round(rute.jarak / 10) * 10} M`}</span>
-                {'  '}~{Math.max(1, Math.round(perkirakanDurasi(rute.durasiOsrm, waktuDariJam(waktu)) / 60))} {t.ruteMenit}
-              </div>
-            ) : <div style={s.labelPeta}>{labelPeta}</div>)
+            !aktif && !lihatRute && <div style={s.labelPeta}>{labelPeta}</div>
           )}
         </div>
 
         <div className="gp-isi" style={s.isi}>
-          <div style={s.lbl}>
-            {t.labelWaktu}
-            {/* Roda jam (588 baris) dipasang setelah transisi masuk selesai; sebelumnya diganti kotak kosong setinggi roda */}
-            {siap ? <TimeWheelPicker value={waktu} onChange={setWaktu} kecil /> : <div style={{ height: 90 }} />}
+          <div style={s.jamTarif}>
+            <div style={s.lbl}>
+              {t.labelWaktu}
+              {/* Roda jam (588 baris) dipasang setelah transisi masuk selesai; sebelumnya diganti kotak kosong setinggi roda */}
+              {siap ? <TimeWheelPicker value={waktu} onChange={setWaktu} ukuran="sedang" /> : <div style={{ height: 138 }} />}
+            </div>
+            <div style={s.lbl}>
+              {t.goTarif}
+              <div style={s.kolomTarif}>
+                <div style={s.kotakTarif} aria-live="polite">
+                  <span style={s.rp}>Rp</span>
+                  {/* tarif ratusan ribu ke atas: huruf mengecil supaya tetap muat */}
+                  <span style={{ ...s.angkaTarif, fontSize: angkaTarif.length > 7 ? 27 : 34 }}>{angkaTarif}</span>
+                </div>
+                <div style={s.duaStat}>
+                  <div style={s.stat}>
+                    <svg {...IKON_STAT}><path d="M7 3L4 21M17 3l3 18M12 4v3M12 11v3M12 18v3" /></svg>
+                    <span style={s.nilaiStat}>{jarakRute == null ? '-' : (jarakRute / 1000).toFixed(1)}<small style={s.satuan}>KM</small></span>
+                  </div>
+                  <div style={s.stat}>
+                    <svg {...IKON_STAT}><path d="M12 3a9 9 0 1 0 .01 0M12 7v5l4 2" /></svg>
+                    <span style={s.nilaiStat}>{menit ?? '-'}<small style={s.satuan}>{t.ruteMenit}</small></span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -450,6 +478,7 @@ export default function GoPopup({ onClose, onSubmit }) {
   )
 }
 
+const IKON_STAT = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: '#5ED0FF', strokeWidth: 2.2, strokeLinecap: 'square', 'aria-hidden': true }
 const MONO = 'var(--font-data)'
 const PIX = "'Silkscreen', monospace"
 const GELAP = 'rgba(1, 26, 41, 0.95)'
@@ -498,6 +527,15 @@ const s = {
   tombolBatalKonfirmasi: { height: 40, padding: '0 12px', border: GARIS, color: 'var(--text)', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
   tombolKonfirmasi: { flex: 1, height: 40, background: 'var(--glow-blue)', color: '#04192A', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
   isi: { flexShrink: 0, pointerEvents: 'auto', background: 'var(--panel)', padding: '8px 16px calc(var(--safe-bottom) + 84px)', display: 'flex', flexDirection: 'column', gap: 4 },
+  jamTarif: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.15fr)', gap: 12 },
+  kolomTarif: { height: 138, display: 'grid', gridTemplateRows: 'minmax(0, 1fr) 56px', gap: 6, letterSpacing: 'normal' },
+  kotakTarif: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, minWidth: 0, padding: '0 6px', background: 'rgba(255, 210, 63, 0.08)', border: '2px solid #FFD23F', fontFamily: 'var(--font-judul)', color: '#FFD23F', whiteSpace: 'nowrap' },
+  rp: { fontSize: 15, letterSpacing: '0.04em', alignSelf: 'center', marginTop: -8 },
+  angkaTarif: { lineHeight: 1, letterSpacing: '0.03em' },
+  duaStat: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 },
+  stat: { minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, border: GARIS },
+  nilaiStat: { fontFamily: 'var(--font-judul)', fontSize: 18, lineHeight: 1, letterSpacing: '0.04em', color: '#fff', whiteSpace: 'nowrap' },
+  satuan: { marginLeft: 3, fontSize: 11, color: '#8FB4DC', textTransform: 'uppercase' },
   lbl: { display: 'flex', flexDirection: 'column', gap: 6, fontFamily: MONO, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#B0BAD6' },
   // Ukuran dan posisi meniru dock di BottomNav.jsx (tinggi 60, tepi 14, tombol 46 di dalamnya)
   dock: { pointerEvents: 'auto', position: 'fixed', left: 14, right: 14, bottom: 'calc(var(--safe-bottom) + 14px)', maxWidth: 452, margin: '0 auto', height: 60, boxSizing: 'border-box', border: '1px solid transparent', zIndex: 2 },

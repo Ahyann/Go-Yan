@@ -110,8 +110,8 @@ function AppIsi() {
     if (!permintaan) return null
     const tanggal = tanggalLokalHariIni()
     // rekaman rute, status, dan chat diambil sebelum pesanan ditutup (chat dikosongkan begitu pesanan berakhir)
-    const info = { tanggal, jam: new Date().toTimeString().slice(0, 5), aksi: permintaan.aksi, where: permintaan.where, rekaman: ambilRekaman(permintaan) }
-    await tandaiSelesai({ tanggal, tarif: TARIF_PER_RIDE })
+    const info = { tanggal, jam: new Date().toTimeString().slice(0, 5), aksi: permintaan.aksi, where: permintaan.where, tarif: Number(permintaan.tarif) || TARIF_PER_RIDE, rekaman: ambilRekaman(permintaan) }
+    await tandaiSelesai({ tanggal, tarif: info.tarif })
     kirimNotifikasi(
       'penumpang',
       'Perjalanan Selesai! 🎉',
@@ -128,7 +128,7 @@ function AppIsi() {
     const catatan = {
       tanggal: info.tanggal || tanggalLokalHariIni(),
       jam: info.jam || new Date().toTimeString().slice(0, 5),
-      tarif: TARIF_PER_RIDE,
+      tarif: info.tarif || TARIF_PER_RIDE,
       statusBayar: STATUS_BAYAR.BELUM,
       aksi: info.aksi,
       where: info.where,

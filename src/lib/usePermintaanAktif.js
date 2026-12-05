@@ -84,7 +84,7 @@ export function usePermintaanAktif() {
     return () => clearTimeout(id)
   }, [permintaan, REF])
 
-  async function kirimGo({ aksi, where, waktu, titik, titikTujuan }) {
+  async function kirimGo({ aksi, where, waktu, titik, titikTujuan, tarif }) {
     // Pembersihan chat lama jalan bersamaan dengan pembuatan permintaan (bukan satu per satu), supaya kartu
     // Spiderman langsung muncul dan tidak menunggu dua penghapusan lewat jaringan dulu.
     const bersih = bersihkanSemuaPesan(isDemo).catch(() => {})
@@ -95,6 +95,7 @@ export function usePermintaanAktif() {
       // titik jemput khusus (lokasi sekarang atau pin di peta); Office dan Rumah tidak membawanya
       ...(titik ? { titik } : {}),
       ...(titikTujuan ? { titikTujuan } : {}),
+      ...(tarif ? { tarif } : {}),
       status: STATUS_PERMINTAAN.MENUNGGU,
       dibuatPada: Date.now(),
     })
@@ -102,7 +103,7 @@ export function usePermintaanAktif() {
       kirimNotifikasi(
         'ojek',
         'Pesenan baru! 🕸️',
-        `Fajri mau ${aksi === 'jemput' ? 'dijemput' : 'diantar'} · ${where} · ${waktu}`,
+        `Fajri mau ${aksi === 'jemput' ? 'dijemput' : 'diantar'} · ${where} · ${waktu}${tarif ? ` · Rp${tarif.toLocaleString('id-ID')}` : ''}`,
         'pesenan'
       )
     }

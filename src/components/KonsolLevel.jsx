@@ -17,7 +17,7 @@ export default function KonsolLevel({ total, totalTrip = null, onKembali }) {
         onKembali={onKembali}
         statistik={[
           [`${totalTrip ?? '--'} TRIPS`, 'TOTAL', '#5ED0FF'],
-          ['+' + rp(TARIF_PER_RIDE), lang === 'en' ? 'PER TRIP' : 'PER TRIP', '#6CF29A'],
+          [rp(TARIF_PER_RIDE), lang === 'en' ? 'BASE FARE' : 'TARIF DASAR', '#6CF29A'],
         ]}
       />
     </div>

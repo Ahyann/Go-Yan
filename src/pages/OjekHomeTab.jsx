@@ -134,8 +134,9 @@ export default function OjekHomeTab({ slotKonsol, putaranMasuk = 0,
     if (naikLevel) {
       const tarif = uangPerLevel(isDemo)
       const lama = hitungLevel(misiSelesai.totalSebelum, tarif)
-      const baru = hitungLevel(misiSelesai.totalSebelum + TARIF_PER_RIDE, tarif)
-      simpanAnimLevel({ tarif: TARIF_PER_RIDE, levelLama: lama.level, porsiLama: lama.porsi, levelBaru: baru.level, porsiBaru: baru.porsi })
+      const ongkos = misiSelesai.tarif || TARIF_PER_RIDE
+      const baru = hitungLevel(misiSelesai.totalSebelum + ongkos, tarif)
+      simpanAnimLevel({ tarif: ongkos, levelLama: lama.level, porsiLama: lama.porsi, levelBaru: baru.level, porsiBaru: baru.porsi })
     }
     setKeluarSelesai(true)
     playWhooshMasuk()
@@ -145,7 +146,7 @@ export default function OjekHomeTab({ slotKonsol, putaranMasuk = 0,
   const tampilSpidey = adaPermintaanMasuk || transisiDiterima || !!transisiBatal || !!misiSelesai
   // Perjalanan yang baru selesai membuat level naik (tiap Rp500.000): label konsol jadi LEVEL UP! kuning
   const naikLevel = Boolean(misiSelesai && misiSelesai.tercatat && misiSelesai.totalSebelum != null
-    && hitungLevel(misiSelesai.totalSebelum + TARIF_PER_RIDE, uangPerLevel(isDemo)).level > hitungLevel(misiSelesai.totalSebelum, uangPerLevel(isDemo)).level)
+    && hitungLevel(misiSelesai.totalSebelum + (misiSelesai.tarif || TARIF_PER_RIDE), uangPerLevel(isDemo)).level > hitungLevel(misiSelesai.totalSebelum, uangPerLevel(isDemo)).level)
   // Urutan sesudah slide selesai: kartu atas dulu (Spiderman turun, MISSION COMPLETE), baru garis level di konsol
   // bergerak. Saat garis penuh dan berganti level, kombo naik level di kartu atas dimainkan berbarengan. Spiderman
   // tetap berpesta (berayun, panah naik) sampai konsol diketuk.
@@ -196,7 +197,7 @@ export default function OjekHomeTab({ slotKonsol, putaranMasuk = 0,
     hapusLokasiPenumpangSekarang(isDemo, user?.uid)
     hapusPesan()
     // totalSebelum: total pendapatan sebelum perjalanan ini, untuk animasi garis level di konsol
-    const info = permintaan ? { aksi: permintaan.aksi, waktu: permintaan.waktu, where: permintaan.where, mulai: Date.now(), totalSebelum: totalUang } : null
+    const info = permintaan ? { aksi: permintaan.aksi, waktu: permintaan.waktu, where: permintaan.where, tarif: Number(permintaan.tarif) || TARIF_PER_RIDE, mulai: Date.now(), totalSebelum: totalUang } : null
     if (info) setMisiSelesai(info)
     setSusutSelesai(false)
     setKeluarSelesai(false)
@@ -333,7 +334,7 @@ export default function OjekHomeTab({ slotKonsol, putaranMasuk = 0,
             ) : misiSelesai && misiSelesai.totalSebelum != null && misiSelesai.tercatat ? (
               <div key={`level-${misiSelesai.mulai}`}>
                 <TampilanLevel
-                  total={misiSelesai.totalSebelum + TARIF_PER_RIDE}
+                  total={misiSelesai.totalSebelum + (misiSelesai.tarif || TARIF_PER_RIDE)}
                   dari={misiSelesai.totalSebelum}
                   tahan={!atasBeres}
                   onNaik={() => setSudahNaik(true)}

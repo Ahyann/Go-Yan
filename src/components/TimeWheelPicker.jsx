@@ -6,6 +6,8 @@ const VISIBLE_ROWS = 3
 const UKURAN = {
   normal: { item: 44, huruf: 26, hurufAktif: 40, titik: 36 },
   kecil: { item: 30, huruf: 17, hurufAktif: 28, titik: 26 },
+  // popup GO yang berbagi tempat dengan kotak tarif: baris lega, kolom lebih ramping
+  sedang: { item: 46, huruf: 24, hurufAktif: 38, titik: 32, lebar: 58 },
 }
 
 const JAM = Array.from({ length: 24 }, (_, i) => i)
@@ -16,8 +18,8 @@ const MENIT = Array.from({ length: 60 }, (_, i) => i)
 const SALINAN = 7
 const TENGAH = 3
 
-export default function TimeWheelPicker({ value, onChange, kecil = false }) {
-  const u = UKURAN[kecil ? 'kecil' : 'normal']
+export default function TimeWheelPicker({ value, onChange, ukuran = 'normal' }) {
+  const u = UKURAN[ukuran]
   const ITEM_HEIGHT = u.item
   const g = gaya(u)
   const [jamAwal, menitAwal] = value.split(':').map(Number)
@@ -92,7 +94,7 @@ function Kolom({ g, listRef, data, aktif, onScroll }) {
   )
 }
 
-function gaya({ item: ITEM_HEIGHT, huruf, hurufAktif, titik }) {
+function gaya({ item: ITEM_HEIGHT, huruf, hurufAktif, titik, lebar = 72 }) {
   const CONTAINER_HEIGHT = ITEM_HEIGHT * VISIBLE_ROWS
   const PAD = (CONTAINER_HEIGHT - ITEM_HEIGHT) / 2
   return {
@@ -106,7 +108,7 @@ function gaya({ item: ITEM_HEIGHT, huruf, hurufAktif, titik }) {
   },
   kolom: {
     height: CONTAINER_HEIGHT,
-    width: 72,
+    width: lebar,
     overflowY: 'scroll',
     scrollSnapType: 'y mandatory',
     padding: `${PAD}px 0`,
