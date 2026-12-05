@@ -1050,3 +1050,36 @@ button:disabled[aria-label="◀"], button:disabled[aria-label="▶"] { opacity: 
 .kartu-panah { transition: translate 0.14s ease-out; }
 .kartu-buka:active:not(:has(button:active)) .kartu-panah { translate: 4px 0; }
 @media (prefers-reduced-motion: reduce) { .detail-muncul { animation: none; } .kartu-buka, .kartu-panah { transition: none; } }
+
+/* Popup GO: kotak pintasan, hasil cari, kartu konfirmasi, dan angka tarif masuk dengan gerakan */
+@keyframes gp-turun { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes gp-singkap { from { opacity: 0; clip-path: inset(0 0 100% 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+@keyframes gp-geser { from { opacity: 0; transform: translateX(-10px); } }
+@keyframes gp-naik { from { opacity: 0; transform: translateY(16px); } }
+@keyframes gp-muncul { from { opacity: 0; transform: scale(0.8); } }
+.gp-pintas > * { animation: gp-turun 0.26s cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+.gp-pintas > :nth-child(2) { animation-delay: 0.04s; }
+.gp-pintas > :nth-child(3) { animation-delay: 0.08s; }
+.gp-hasil { animation: gp-singkap 0.28s cubic-bezier(0.23, 1, 0.32, 1); }
+.gp-hasil > * { animation: gp-geser 0.26s cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+.gp-hasil > :nth-child(2) { animation-delay: 0.04s; }
+.gp-hasil > :nth-child(3) { animation-delay: 0.08s; }
+.gp-hasil > :nth-child(4) { animation-delay: 0.12s; }
+.gp-hasil > :nth-child(n + 5) { animation-delay: 0.16s; }
+.gp-konfirmasi { animation: gp-naik 0.3s cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+.gp-angka { display: inline-block; animation: gp-muncul 0.3s cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .gp-pintas > *, .gp-hasil, .gp-hasil > *, .gp-konfirmasi, .gp-angka { animation: none; }
+}
+
+/* Daftar hasil cari: batang gulir bawaan diganti garis cyan tipis tanpa panah */
+.gp-hasil::-webkit-scrollbar { width: 4px; }
+.gp-hasil::-webkit-scrollbar-track { background: transparent; }
+.gp-hasil::-webkit-scrollbar-thumb { background: rgba(94, 208, 255, 0.7); }
+.gp-hasil::-webkit-scrollbar-button { display: none; }
+@supports not selector(::-webkit-scrollbar) {
+  .gp-hasil { scrollbar-width: thin; scrollbar-color: rgba(94, 208, 255, 0.7) transparent; }
+}
+/* kemiringan tombol pintasan ditaruh di sini (bukan style inline) supaya gerakan tekannya tetap jalan */
+.gp-pintas > * { transform: skewX(-8deg); }
+.gp-pintas > .tekan:active { transform: skewX(-8deg) translateY(3px) scale(0.96); }

@@ -94,7 +94,7 @@ function GeserAwal({ a, b, aktif, lubang }) {
 }
 
 // Garis rute tergambar dari awal ke akhir (stroke-dashoffset dianimasikan sepanjang jalurnya)
-function RuteGambar({ garis }) {
+function RuteGambar({ garis, onTergambar }) {
   const bayang = useRef(null)
   const isi = useRef(null)
   useEffect(() => {
@@ -107,7 +107,10 @@ function RuteGambar({ garis }) {
       const anim = el.animate([{ strokeDashoffset: panjang }, { strokeDashoffset: 0 }], { duration: 1000, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' })
       anim.onfinish = () => { el.style.strokeDasharray = '' }
     })
-  }, [])
+    // popup baru menulis tarif setelah garisnya selesai tergambar
+    const selesai = setTimeout(() => onTergambar?.(garis), kurangiGerak ? 0 : 1000)
+    return () => clearTimeout(selesai)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <Polyline ref={bayang} positions={garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
@@ -117,7 +120,7 @@ function RuteGambar({ garis }) {
 }
 
 // Rute baru: peta terbang (zoom keluar) ke seluruh jalurnya dulu, baru garisnya digambar setelah peta berhenti.
-function RuteTampil({ garis, lubang }) {
+function RuteTampil({ garis, lubang, onTergambar }) {
   const map = useMap()
   const [tampil, setTampil] = useState(false)
   useEffect(() => {
@@ -141,7 +144,7 @@ function RuteTampil({ garis, lubang }) {
       clearTimeout(cadangan)
     }
   }, [garis, map]) // eslint-disable-line react-hooks/exhaustive-deps
-  return tampil ? <RuteGambar garis={garis} /> : null
+  return tampil ? <RuteGambar garis={garis} onTergambar={onTergambar} /> : null
 }
 
 // Saat tombol posisi dinyalakan: kalau karakter Fajri tidak terlihat di lubang peta, peta zoom keluar sampai terlihat
@@ -163,7 +166,7 @@ function LihatPosisi({ posisi, sinyal, lubang }) {
 export default function LapisanGoBersama() {
   const g = usePetaGo()
   if (!g.aktif) return null
-  const { tahap, jemput, antar, kolomKonfirmasi, konfirmasi, lihatRute, siapRute, rute, posisiSaya, ikonSaya, titikPeta, sinyalLihat, onGeser, adaIkon, lubang, siap } = g
+  const { tahap, jemput, antar, kolomKonfirmasi, konfirmasi, lihatRute, siapRute, rute, posisiSaya, ikonSaya, titikPeta, sinyalLihat, onGeser, onTergambar, adaIkon, lubang, siap } = g
   // Selama rute sedang ditunggu atau tampil, peta tidak ditarik ke titik kolom (supaya tidak ada gerakan patah sebelum zoom keluar)
   const titikFokus = tahap < 3 || siapRute ? null : titikPeta
   return (
@@ -171,7 +174,7 @@ export default function LapisanGoBersama() {
       {posisiSaya && ikonSaya && <Marker position={posisiSaya} icon={ikonSaya} interactive={false} zIndexOffset={400} />}
       {tahap >= 2 && jemput?.titik && kolomKonfirmasi !== 'jemput' && !dekatIkon(jemput.titik, adaIkon) && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
       {tahap >= 2 && antar?.titik && kolomKonfirmasi !== 'antar' && !dekatIkon(antar.titik, adaIkon) && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
-      {lihatRute && tahap >= 3 && <RuteTampil garis={rute.garis} lubang={lubang} />}
+      {lihatRute && tahap >= 3 && <RuteTampil garis={rute.garis} lubang={lubang} onTergambar={onTergambar} />}
       <GeserAwal a={jemput?.titik} b={antar?.titik} aktif={tahap >= 1} lubang={lubang} />
       <IkutTitik animasi={siap} titik={titikFokus} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={onGeser} lubang={lubang} />
       <LihatPosisi posisi={posisiSaya} sinyal={sinyalLihat} lubang={lubang} />

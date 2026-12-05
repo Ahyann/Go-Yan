@@ -127,6 +127,7 @@ export default function GoPopup({ onClose, onSubmit }) {
   const inputRef = useRef(null)
   const [rute, setRute] = useState(null) // rute jemput -> tujuan untuk pratinjau
   const [gagalRute, setGagalRute] = useState('') // kunci rute yang gagal diambil
+  const [garisTergambar, setGarisTergambar] = useState(null) // garis rute yang sudah selesai tergambar di peta
   const kendaliCari = useRef(null)
 
   // Lokasi Fajri sebagai patokan di peta, hanya selama tombolnya menyala dan popup terbuka
@@ -274,11 +275,22 @@ export default function GoPopup({ onClose, onSubmit }) {
   // rute lama tidak dipakai begitu titiknya berubah, supaya tarif tidak memakai jarak yang salah
   const lihatRute = siapRute && rute?.kunci === kunciRute
   // layanan rute tidak menjawab: jarak diperkirakan dari garis lurus supaya pesanan tetap bisa dikirim
-  const jarakRute = lihatRute ? rute.jarak : siapRute && gagalRute === kunciRute ? jarakMeter(jemput.titik, antar.titik) * 1.35 : null
-  const tarif = !siapRute ? null : ruteHarian(jemput.titik, antar.titik, rumah) ? TARIF_PER_RIDE : jarakRute != null ? tarifDariJarak(jarakRute) : null
-  const menit = lihatRute ? Math.max(1, Math.round(perkirakanDurasi(rute.durasiOsrm, waktuDariJam(waktu)) / 60)) : null
+  // tarif, jarak, dan lama perjalanan baru ditulis setelah garis rutenya muncul di peta
+  const ruteMuncul = lihatRute && garisTergambar === rute.garis
+  const jarakRute = ruteMuncul ? rute.jarak : siapRute && tahap >= 3 && gagalRute === kunciRute ? jarakMeter(jemput.titik, antar.titik) * 1.35 : null
+  const tarif = jarakRute == null ? null : ruteHarian(jemput.titik, antar.titik, rumah) ? TARIF_PER_RIDE : tarifDariJarak(jarakRute)
+  const menit = ruteMuncul ? Math.max(1, Math.round(perkirakanDurasi(rute.durasiOsrm, waktuDariJam(waktu)) / 60)) : null
+  // cadangan kalau peta tidak pernah melapor (misalnya peta gagal dimuat), supaya pesanan tetap bisa dikirim
+  useEffect(() => {
+    if (!lihatRute || ruteMuncul) return undefined
+    const id = setTimeout(() => setGarisTergambar(rute.garis), 6000)
+    return () => clearTimeout(id)
+  }, [lihatRute, ruteMuncul, rute])
   const angkaTarif = tarif == null ? '...' : tarif.toLocaleString('id-ID')
 
+  // selama mencari, kartu konfirmasi diringkas jadi dua tombol kecil supaya tidak menimpa daftar hasil
+  const daftarTampil = Boolean(aktif && (mencari || mencariLokasi || hasil || galat))
+  const sedangCari = daftarTampil || Boolean(aktif && teks)
   const kolomKonfirmasi = konfirmasi?.kolom || null
   const fokusPeta = kolomKonfirmasi || aktif || 'jemput'
   const titikPeta = nilaiKolom(fokusPeta).titik
@@ -311,7 +323,7 @@ export default function GoPopup({ onClose, onSubmit }) {
     return () => resetPetaGo()
   }, [])
   useEffect(() => {
-    setPetaGo({ tahap, siap, jemput, antar, kolomKonfirmasi, konfirmasi, lihatRute, siapRute, rute, posisiSaya, ikonSaya, titikPeta, sinyalLihat, onGeser: saatPinDigeser, adaIkon })
+    setPetaGo({ tahap, siap, jemput, antar, kolomKonfirmasi, konfirmasi, lihatRute, siapRute, rute, posisiSaya, ikonSaya, titikPeta, sinyalLihat, onGeser: saatPinDigeser, onTergambar: setGarisTergambar, adaIkon })
   })
 
   const PINTAS = [
@@ -373,7 +385,7 @@ export default function GoPopup({ onClose, onSubmit }) {
             </svg>
           )}
 
-          <div style={s.atasPeta}>
+          <div style={{ ...s.atasPeta, ...(sedangCari && konfirmasi ? s.atasPetaRingkas : null) }}>
             <div style={s.duaKolom}>
               {kolomBaris('jemput')}
               {kolomBaris('antar')}
@@ -384,21 +396,21 @@ export default function GoPopup({ onClose, onSubmit }) {
 
             {aktif && (
               <>
-                <div style={s.grid}>
+                <div className="gp-pintas" style={s.grid}>
                   {PINTAS.map((p) => (
-                    <button key={p.jenis} type="button" className="tekan" style={s.kotak} onClick={() => pilihPintas(aktif, p.jenis)}>
+                    <button key={p.jenis} type="button" className="tekan" style={{ ...s.kotak, background: WARNA_PINTAS[p.jenis] || '#0B3A5C' }} onClick={() => pilihPintas(aktif, p.jenis)}>
                       <span style={s.kotakIkon}>{p.ikon}</span>
                       <span style={s.kotakLabel}>{p.label}</span>
                     </button>
                   ))}
                 </div>
-                {(mencari || mencariLokasi || hasil || galat) && (
-                  <div style={s.daftar} role="listbox">
+                {daftarTampil && (
+                  <div className="gp-hasil" style={s.daftar} role="listbox">
                     {(mencari || mencariLokasi) && <p style={s.info}>{mencariLokasi ? t.goMencariLokasi : t.goMencari}</p>}
                     {!mencari && hasil?.length === 0 && !galat && <p style={s.info}>{t.goTidakKetemu}</p>}
                     {!mencari && hasil?.map((h) => (
                       <button key={h.ket} type="button" style={s.baris} onClick={() => mintaKonfirmasi(aktif, { jenis: 'cari', nama: h.nama, titik: h.titik })}>
-                        <span style={s.ikonKecil}>{IKON.cari}</span>
+                        <span style={s.pinHasil} aria-hidden="true" />
                         <span style={{ minWidth: 0 }}>
                           <b style={s.barisNama}>{h.nama}</b>
                           <small style={s.ket}>{h.ket}</small>
@@ -419,12 +431,18 @@ export default function GoPopup({ onClose, onSubmit }) {
           </button>
 
           {konfirmasi ? (
-            <div style={s.kartuKonfirmasi}>
-              <span style={s.konfirmasiJudul}>{t.goKonfirmasiJudul}</span>
-              <b style={s.konfirmasiNama}>{nilaiKolom(konfirmasi.kolom).nama}</b>
-              <small style={s.ket}>{t.goKonfirmasiInfo}</small>
-              <div style={s.barisKonfirmasi}>
-                <button type="button" className="tekan" style={s.tombolBatalKonfirmasi} onClick={batal}>{t.goBatal.toUpperCase()}</button>
+            <div key={sedangCari ? 'ringkas' : 'penuh'} className="gp-konfirmasi" style={sedangCari ? s.konfirmasiRingkas : s.kartuKonfirmasi}>
+              {!sedangCari && (
+                <>
+                  <span style={s.konfirmasiJudul}>{t.goKonfirmasiJudul}</span>
+                  <b style={s.konfirmasiNama}>{nilaiKolom(konfirmasi.kolom).nama}</b>
+                  <small style={s.ket}>{t.goKonfirmasiInfo}</small>
+                </>
+              )}
+              <div style={{ ...s.barisKonfirmasi, ...(sedangCari ? { marginTop: 0 } : null) }}>
+                <button type="button" className="tekan" style={s.tombolBatalKonfirmasi} onClick={batal} aria-label={t.goBatal}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+                </button>
                 <button type="button" className="tekan" style={s.tombolKonfirmasi} onClick={() => { setKonfirmasi(null); tutupKolom() }}>{t.goKonfirmasi}</button>
               </div>
             </div>
@@ -446,16 +464,16 @@ export default function GoPopup({ onClose, onSubmit }) {
                 <div style={s.kotakTarif} aria-live="polite">
                   <span style={s.rp}>Rp</span>
                   {/* tarif ratusan ribu ke atas: huruf mengecil supaya tetap muat */}
-                  <span style={{ ...s.angkaTarif, fontSize: angkaTarif.length > 7 ? 27 : 34 }}>{angkaTarif}</span>
+                  <span key={angkaTarif} className="gp-angka" style={{ ...s.angkaTarif, fontSize: angkaTarif.length > 7 ? 27 : 34 }}>{angkaTarif}</span>
                 </div>
                 <div style={s.duaStat}>
                   <div style={s.stat}>
                     <svg {...IKON_STAT}><path d="M7 3L4 21M17 3l3 18M12 4v3M12 11v3M12 18v3" /></svg>
-                    <span style={s.nilaiStat}>{jarakRute == null ? '-' : (jarakRute / 1000).toFixed(1)}<small style={s.satuan}>KM</small></span>
+                    <span key={jarakRute ?? 'kosong'} className="gp-angka" style={s.nilaiStat}>{jarakRute == null ? '-' : (jarakRute / 1000).toFixed(1)}<small style={s.satuan}>KM</small></span>
                   </div>
                   <div style={s.stat}>
                     <svg {...IKON_STAT}><path d="M12 3a9 9 0 1 0 .01 0M12 7v5l4 2" /></svg>
-                    <span style={s.nilaiStat}>{menit ?? '-'}<small style={s.satuan}>{t.ruteMenit}</small></span>
+                    <span key={menit == null ? 'kosong' : 'ada'} className="gp-angka" style={s.nilaiStat}>{menit ?? '-'}<small style={s.satuan}>{t.ruteMenit}</small></span>
                   </div>
                 </div>
               </div>
@@ -479,6 +497,7 @@ export default function GoPopup({ onClose, onSubmit }) {
 }
 
 const IKON_STAT = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: '#5ED0FF', strokeWidth: 2.2, strokeLinecap: 'square', 'aria-hidden': true }
+const WARNA_PINTAS = { office: 'var(--nav-red)', rumah: '#1F6FA8' }
 const MONO = 'var(--font-data)'
 const PIX = "'Silkscreen', monospace"
 const GELAP = 'rgba(1, 26, 41, 0.95)'
@@ -494,6 +513,8 @@ const s = {
   peta: { flex: 1, minHeight: 200, position: 'relative', borderBottom: GARIS },
   pin: { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -100%)', zIndex: 500, pointerEvents: 'none' },
   atasPeta: { pointerEvents: 'auto', position: 'absolute', left: 10, top: 10, zIndex: 600, width: 'min(240px, calc(100% - 20px))', display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 'calc(100% - 20px)' },
+  atasPetaRingkas: { maxHeight: 'calc(100% - 72px)' },
+  konfirmasiRingkas: { pointerEvents: 'auto', position: 'absolute', right: 10, bottom: 10, zIndex: 600, filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.5))' },
   duaKolom: { position: 'relative', display: 'flex', flexDirection: 'column', gap: 3, paddingRight: 38 },
   kolom: { display: 'flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '0 4px 0 8px', background: GELAP, boxShadow: '0 4px 12px rgba(0,0,0,0.35)', border: GARIS, margin: 0 },
   kolomAktif: { borderColor: 'var(--glow-blue)', boxShadow: 'inset 0 0 0 1px var(--glow-blue)' },
@@ -505,15 +526,15 @@ const s = {
   tombolCari: { width: 30, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--nav-red)', color: '#fff' },
   tombolX: { width: 28, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-dim)' },
   tukar: { position: 'absolute', right: 0, top: '50%', transform: 'translateY(-50%)', width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--glow-blue)', border: GARIS, background: GELAP },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 3 },
-  kotak: { minHeight: 58, padding: '5px 2px', background: GELAP, border: GARIS, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, color: 'var(--text)' },
-  kotakIkon: { width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0B3A5C', border: GARIS, color: 'var(--glow-blue)' },
-  kotakLabel: { fontFamily: PIX, fontSize: 7, letterSpacing: '0.03em', textTransform: 'uppercase', textAlign: 'center', lineHeight: 1.15 },
-  ikonGambar: { width: 16, height: 16, imageRendering: 'pixelated' },
-  daftar: { display: 'flex', flexDirection: 'column', overflowY: 'auto', background: GELAP, border: GARIS, boxShadow: '0 6px 16px rgba(0,0,0,0.4)' },
-  baris: { display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '6px 8px', textAlign: 'left', color: 'var(--text)', borderBottom: '1px solid rgba(96, 192, 240, 0.15)' },
-  ikonKecil: { width: 24, height: 24, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0B3A5C', border: GARIS, color: 'var(--glow-blue)' },
-  barisNama: { display: 'block', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 9, padding: '2px 6px 4px 3px', flexShrink: 0 },
+  kotak: { minHeight: 56, padding: '6px 2px', border: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, color: '#fff', boxShadow: '3px 3px 0 #000' },
+  kotakIkon: { height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  kotakLabel: { fontFamily: 'var(--font-judul)', fontSize: 12.5, letterSpacing: '0.06em', textTransform: 'uppercase', textAlign: 'center', lineHeight: 1.05 },
+  ikonGambar: { width: 20, height: 20, imageRendering: 'pixelated' },
+  daftar: { display: 'flex', flexDirection: 'column', minHeight: 0, maxHeight: 208, overflowY: 'auto', overscrollBehavior: 'contain', touchAction: 'pan-y', pointerEvents: 'auto', background: GELAP, border: GARIS, boxShadow: '0 6px 16px rgba(0,0,0,0.4)' },
+  baris: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: 9, minHeight: 52, padding: '8px 9px', textAlign: 'left', color: 'var(--text)', borderBottom: '1px solid rgba(96, 192, 240, 0.15)' },
+  pinHasil: { width: 14, height: 14, margin: '0 5px', flexShrink: 0, borderRadius: '50% 50% 50% 0', transform: 'rotate(-45deg)', background: 'radial-gradient(circle, #012337 0 2.5px, #5ED0FF 3px)' },
+  barisNama: { display: 'block', marginBottom: 2, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   ket: { display: 'block', fontSize: 10.5, color: 'var(--text-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' },
   info: { margin: 0, padding: '10px', fontFamily: PIX, fontSize: 8, letterSpacing: '0.05em', color: 'var(--text-dim)' },
   tombolLive: { pointerEvents: 'auto', position: 'absolute', right: 10, top: 10, zIndex: 600, height: 38, padding: '0 9px', display: 'flex', alignItems: 'center', gap: 6, background: GELAP, border: GARIS, color: 'var(--glow-blue)', fontFamily: PIX, fontSize: 8, letterSpacing: '0.05em', whiteSpace: 'nowrap', textTransform: 'uppercase' },
@@ -523,9 +544,9 @@ const s = {
   kartuKonfirmasi: { pointerEvents: 'auto', position: 'absolute', left: 10, right: 10, bottom: 10, zIndex: 600, display: 'flex', flexDirection: 'column', gap: 3, padding: '8px 10px 10px', background: GELAP, borderTop: '2px solid var(--nav-red)', boxShadow: '0 6px 16px rgba(0,0,0,0.4)' },
   konfirmasiJudul: { fontFamily: PIX, fontSize: 7, letterSpacing: '0.05em', color: 'var(--text-dim)' },
   konfirmasiNama: { fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  barisKonfirmasi: { display: 'flex', gap: 6, marginTop: 5 },
-  tombolBatalKonfirmasi: { height: 40, padding: '0 12px', border: GARIS, color: 'var(--text)', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
-  tombolKonfirmasi: { flex: 1, height: 40, background: 'var(--glow-blue)', color: '#04192A', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em' },
+  barisKonfirmasi: { display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 5 },
+  tombolBatalKonfirmasi: { width: 42, height: 42, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#012337', border: '1px solid #5ED0FF', color: 'var(--text)' },
+  tombolKonfirmasi: { height: 42, padding: '0 16px', background: 'var(--glow-blue)', color: '#04192A', border: '1px solid #5ED0FF', fontFamily: PIX, fontSize: 10, letterSpacing: '0.05em', textTransform: 'uppercase' },
   isi: { flexShrink: 0, pointerEvents: 'auto', background: 'var(--panel)', padding: '8px 16px calc(var(--safe-bottom) + 84px)', display: 'flex', flexDirection: 'column', gap: 4 },
   jamTarif: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.15fr)', gap: 12 },
   kolomTarif: { height: 138, display: 'grid', gridTemplateRows: 'minmax(0, 1fr) 56px', gap: 6, letterSpacing: 'normal' },
