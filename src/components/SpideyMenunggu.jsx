@@ -78,8 +78,9 @@ function LogoLatar({ sk, lebar, tinggi, mode, pusat = 0.47, modeMerah = false, l
         if (mode === 'masuk') {
           const p = langsungJadi ? 1 : (t - g.dMasuk) / 1.1
           if (p < 0) { hidup = true; continue }
-          if (p < 0.4) { const u = p / 0.4; tx = g.x * (1 - u); ty = g.y * (1 - u); skala = 1.4 * u }
-          else if (p < 0.6) skala = 1.4 - 0.4 * ((p - 0.4) / 0.2)
+          // tiap kotak melambat saat mendekati tempatnya dan memudar masuk, lalu mengecil halus ke ukuran asli
+          if (p < 0.5) { const u = 1 - (1 - p / 0.5) ** 3; tx = g.x * (1 - u); ty = g.y * (1 - u); skala = 1.25 * u; alfa = Math.min(1, p / 0.3) }
+          else if (p < 0.85) skala = 1.25 - 0.25 * ((1 - Math.cos(Math.PI * ((p - 0.5) / 0.35))) / 2)
         } else if (mode === 'diterima') {
           const p = (t - g.dOk) / 1.8
           if (p >= 1) continue

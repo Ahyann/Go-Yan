@@ -346,8 +346,8 @@ button {
 .rekam-kedip { animation: rekam-kedip 1s steps(1, end) infinite; }
 
 /* ---------- Kartu Spiderman menunggu driver (SpideyMenunggu) ---------- */
-@keyframes sp-masuk { 0% { transform: translateY(var(--awal, -260px)); } 70% { transform: translateY(8px); } 85% { transform: translateY(-4px); } 100% { transform: translateY(0); } }
-.sp-masuk { animation: sp-masuk 1.1s cubic-bezier(0.3, 0.7, 0.4, 1) 0.55s both; }
+@keyframes sp-masuk { 0% { transform: translateY(var(--awal, -260px)); animation-timing-function: cubic-bezier(0.22, 0.7, 0.3, 1); } 68% { transform: translateY(9px); animation-timing-function: ease-in-out; } 85% { transform: translateY(-4px); animation-timing-function: ease-in-out; } 100% { transform: translateY(0); } }
+.sp-masuk { animation: sp-masuk 1.15s linear 0.32s both; will-change: transform; }
 /* naik-turun pelan di sepanjang benang; berhenti saat diterima atau dibatalkan supaya tidak bentrok dengan gerak keluarnya */
 @keyframes sp-napas { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(12px); } }
 .sp-napas { animation: sp-napas 4.4s ease-in-out infinite; }
@@ -396,11 +396,15 @@ button {
 .sp-kartu > * { transition: opacity 0.25s ease; }
 .sp-susut > * { opacity: 0; }
 
-/* Kartu baru muncul: tumbuh dulu dari setinggi lencana teks ke tinggi penuh, baru isinya (Spiderman jatuh, tulisan) muncul. */
-@keyframes sp-kartu-buka { from { height: 0; } }
-.sp-kartu { animation: sp-kartu-buka 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes sp-isi-muncul { from { opacity: 0; } to { opacity: 1; } }
-.sp-teks-muncul { animation: sp-isi-muncul 0.25s ease 0.3s backwards; }
+/* Kartu baru muncul: tersingkap dari bawah ke atas lewat clip-path (tinggi tidak dianimasikan, jadi tidak ada layout tiap frame
+   dan isinya tidak ikut bergeser), lalu Spiderman jatuh dan tulisan naik. */
+@keyframes sp-kartu-buka { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+.sp-kartu { animation: sp-kartu-buka 0.52s cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+@keyframes sp-isi-muncul { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.sp-teks-muncul { animation: sp-isi-muncul 0.4s cubic-bezier(0.23, 1, 0.32, 1) 0.36s backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .sp-kartu, .sp-masuk, .sp-teks-muncul { animation-duration: 0.01s; animation-delay: 0s; }
+}
 
 /* Bingkai neon di tepi kartu Spiderman: biru saat menunggu, hijau saat diterima, merah saat dibatalkan. */
 .sp-kartu { --neon: 94, 208, 255; }

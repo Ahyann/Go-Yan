@@ -925,7 +925,8 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
             </TabStatus>
           )}
 
-          {(permintaan?.status === STATUS_PERMINTAAN.MENUNGGU || animDiterima || transisiBatal) && (
+          {/* selama popup GO masih menutup, kartu belum dipasang: kalau dipasang, animasi masuknya jalan di balik popup lalu muncul tiba-tiba */}
+          {!goAktif && (permintaan?.status === STATUS_PERMINTAAN.MENUNGGU || animDiterima || transisiBatal) && (
             <SpideyMenunggu tanpaWhoosh={baruDibatalkan} dibuatPada={dibuatPadaRef.current} diterima={animDiterima}dibatalkan={transisiBatal} menyusut={susutBatal} isDemo={isDemo} gayaTolak={transisiTolak} info={permintaan ? { aksi: permintaan.aksi === AKSI.JEMPUT ? t.jemput : t.antar, waktu: permintaan.waktu, where: permintaan.where } : null} teks={transisiTolak ? { batal: t.spideyTolak, batalSub: isDemo ? t.spideyTolakSubDemo : t.spideyTolakSub } : null} />
           )}
 
