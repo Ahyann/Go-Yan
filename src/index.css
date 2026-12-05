@@ -1083,3 +1083,34 @@ button:disabled[aria-label="◀"], button:disabled[aria-label="▶"] { opacity: 
 /* kemiringan tombol pintasan ditaruh di sini (bukan style inline) supaya gerakan tekannya tetap jalan */
 .gp-pintas > * { transform: skewX(-8deg); }
 .gp-pintas > .tekan:active { transform: skewX(-8deg) translateY(3px) scale(0.96); }
+
+/* Popup GO: isi di atas peta ikut transisi masuk dan tutup (memakai properti translate supaya efek tekan tidak tertimpa) */
+.gp-peta { opacity: 0; transition: opacity 0.22s ease-out 0.06s; }
+.gp-buka .gp-peta { opacity: 1; transition: opacity 0.3s ease-out 0.22s; }
+.gp .gp-atas { translate: 0 -14px; transition: translate 0.26s cubic-bezier(0.23, 1, 0.32, 1); }
+.gp.gp-buka .gp-atas { translate: 0 0; transition: translate 0.42s cubic-bezier(0.23, 1, 0.32, 1) 0.22s; }
+.gp .gp-live { translate: 16px 0; transition: translate 0.26s cubic-bezier(0.23, 1, 0.32, 1), transform 0.08s ease-out; }
+.gp.gp-buka .gp-live { translate: 0 0; transition: translate 0.42s cubic-bezier(0.23, 1, 0.32, 1) 0.3s, transform 0.08s ease-out; }
+/* titik dan garis rute di peta Home memudar selagi popup menutup */
+@keyframes gp-pudar { to { opacity: 0; } }
+body:has(.gp-menutup) .gp-garis, body:has(.gp-menutup) .gp-titik { animation: gp-pudar 0.28s ease-out forwards; }
+/* kartu, chip, dan chat Home kembali dengan memudar; :where supaya transisi milik elemennya sendiri tetap menang */
+:where(.peta-lapis) > :where(:not(.leaflet-container)) { transition: opacity 0.3s ease-out; }
+/* ganti isi: pin tengah, isi kolom, dan label peta */
+@keyframes gp-pudar-masuk { from { opacity: 0; } }
+.gp-tengah, .gp-isian, .gp-label { animation: gp-pudar-masuk 0.24s ease-out backwards; }
+/* animasi keluar untuk kotak pintasan, hasil cari, kartu konfirmasi, dan label (lihat components/Hadir.jsx) */
+@keyframes gp-naik-pergi { to { opacity: 0; transform: translateY(-8px) skewX(-8deg); } }
+@keyframes gp-gulung { from { clip-path: inset(0 0 0 0); } to { opacity: 0; clip-path: inset(0 0 100% 0); } }
+@keyframes gp-turun-pergi { to { opacity: 0; transform: translateY(14px); } }
+.gp-pergi * { pointer-events: none !important; }
+.gp-pergi .gp-pintas > * { animation: gp-naik-pergi 0.2s ease-out forwards; }
+.gp-pergi .gp-hasil { animation: gp-gulung 0.2s ease-out forwards; }
+.gp-pergi .gp-hasil > * { animation: none; }
+.gp-pergi .gp-konfirmasi { animation: gp-turun-pergi 0.2s ease-out forwards; }
+.gp-pergi .gp-label { animation: gp-pudar 0.2s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .gp .gp-atas, .gp .gp-live { translate: 0 0; }
+  .gp-tengah, .gp-isian, .gp-label { animation: none; }
+  .gp-pergi { display: none !important; }
+}

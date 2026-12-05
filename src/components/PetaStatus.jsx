@@ -660,7 +660,7 @@ export default function PetaStatus({ permintaan, tampilkanOverlay = true, mapRef
   const suaraBubbleSaya = pesanSaya?.suara ?? ''
 
   return (
-    <div ref={wrapRef} style={s.wrap} className={goAktif ? 'peta-go-aktif' : undefined}>
+    <div ref={wrapRef} style={s.wrap} className={goAktif ? 'peta-lapis peta-go-aktif' : 'peta-lapis'}>
       {ruteTampil && (
         <div role="status" style={s.chipRute}>
           <span style={{ color: '#5ED0FF' }}>{ruteTampil.tujuan === 'antar' || ruteTampil.tujuan === 'office' ? t.ruteKeTujuan : t.ruteKeKamu}</span>

@@ -11,6 +11,7 @@ import { useProfilIkon } from '../lib/useProfilIkon'
 import { ruteHarian, tarifDariJarak } from '../lib/tarif'
 import { jarakMeter } from '../lib/rekamPerjalanan'
 import { perkirakanDurasi, waktuDariJam } from '../lib/estimasiWaktu'
+import Hadir from './Hadir.jsx'
 import TimeWheelPicker from './TimeWheelPicker.jsx'
 import { playGoBuka, playGoTutup } from '../lib/sound'
 import { setPetaGo, resetPetaGo } from '../lib/petaGo'
@@ -338,7 +339,7 @@ export default function GoPopup({ onClose, onSubmit }) {
     const warna = kolom === 'jemput' ? '#E2323F' : '#5ED0FF'
     if (sedang) {
       return (
-        <form style={{ ...s.kolom, ...s.kolomAktif }} onSubmit={(e) => { e.preventDefault(); cari() }}>
+        <form className="gp-isian" style={{ ...s.kolom, ...s.kolomAktif }} onSubmit={(e) => { e.preventDefault(); cari() }}>
           <span style={{ ...s.titikWarna, background: warna }} aria-hidden="true" />
           <input
             ref={inputRef}
@@ -358,7 +359,7 @@ export default function GoPopup({ onClose, onSubmit }) {
     return (
       <div style={{ ...s.kolom, ...(kolomKonfirmasi === kolom ? s.kolomAktif : null) }}>
         <span style={{ ...s.titikWarna, background: warna }} aria-hidden="true" />
-        <button type="button" style={s.kolomTombol} onClick={() => buka(kolom)}>
+        <button type="button" className="gp-isian" style={s.kolomTombol} onClick={() => buka(kolom)}>
           <small style={s.kolomLabel}>{kolom === 'jemput' ? t.goJemputDi : t.goTujuan}</small>
           <span style={s.kolomNama}>{v.nama}</span>
         </button>
@@ -367,7 +368,7 @@ export default function GoPopup({ onClose, onSubmit }) {
   }
 
   return createPortal(
-    <div className={`gp${tampil ? ' gp-buka' : ''}${siap && !menutup ? ' gp-diam' : ''}`} data-popup style={s.overlay}>
+    <div className={`gp${tampil ? ' gp-buka' : ''}${siap && !menutup ? ' gp-diam' : ''}${menutup ? ' gp-menutup' : ''}`} data-popup style={s.overlay}>
       <div style={s.sheet}>
         <div className="gp-kepala" style={s.kepala}>
           <span style={s.judul}>GO!</span>
@@ -375,17 +376,17 @@ export default function GoPopup({ onClose, onSubmit }) {
         </div>
 
         {/* Lubang tembus ke peta Home: popup tidak punya peta sendiri (lihat lib/petaGo.js) */}
-        <div ref={lubangRef} style={s.peta}>
+        <div ref={lubangRef} className="gp-peta" style={s.peta}>
           {titikPeta && konfirmasi && (
             fokusPeta === 'jemput' ? (
-              <div style={s.bulatTengah} aria-hidden="true" />
-            ) : <svg style={s.pin} width="26" height="34" viewBox="0 0 24 32" aria-hidden="true">
+              <div className="gp-tengah" style={s.bulatTengah} aria-hidden="true" />
+            ) : <svg className="gp-tengah" style={s.pin} width="26" height="34" viewBox="0 0 24 32" aria-hidden="true">
               <path d="M12 31s-10-11-10-18a10 10 0 0 1 20 0c0 7-10 18-10 18z" fill={fokusPeta === 'jemput' ? '#E2323F' : '#5ED0FF'} stroke="#04192A" strokeWidth="2" />
               <circle cx="12" cy="12" r="4" fill="#fff" />
             </svg>
           )}
 
-          <div style={{ ...s.atasPeta, ...(sedangCari && konfirmasi ? s.atasPetaRingkas : null) }}>
+          <div className="gp-atas" style={{ ...s.atasPeta, ...(sedangCari && konfirmasi ? s.atasPetaRingkas : null) }}>
             <div style={s.duaKolom}>
               {kolomBaris('jemput')}
               {kolomBaris('antar')}
@@ -394,8 +395,8 @@ export default function GoPopup({ onClose, onSubmit }) {
               </button>
             </div>
 
-            {aktif && (
-              <>
+            <Hadir>
+              {aktif && (
                 <div className="gp-pintas" style={s.grid}>
                   {PINTAS.map((p) => (
                     <button key={p.jenis} type="button" className="tekan" style={{ ...s.kotak, background: WARNA_PINTAS[p.jenis] || '#0B3A5C' }} onClick={() => pilihPintas(aktif, p.jenis)}>
@@ -404,7 +405,10 @@ export default function GoPopup({ onClose, onSubmit }) {
                     </button>
                   ))}
                 </div>
-                {daftarTampil && (
+              )}
+            </Hadir>
+            <Hadir>
+              {daftarTampil && (
                   <div className="gp-hasil" style={s.daftar} role="listbox">
                     {(mencari || mencariLokasi) && <p style={s.info}>{mencariLokasi ? t.goMencariLokasi : t.goMencari}</p>}
                     {!mencari && hasil?.length === 0 && !galat && <p style={s.info}>{t.goTidakKetemu}</p>}
@@ -419,18 +423,18 @@ export default function GoPopup({ onClose, onSubmit }) {
                     ))}
                     {galat && <p style={{ ...s.info, color: '#FF8A8A' }}>{galat}</p>}
                   </div>
-                )}
-              </>
-            )}
+              )}
+            </Hadir>
           </div>
 
           {/* Tombol lokasi: menampilkan posisi Fajri di peta sebagai patokan */}
-          <button type="button" className="tekan" style={{ ...s.tombolLive, ...(live ? s.tombolLiveNyala : null) }} onClick={nyalakanLive} aria-pressed={live}>
+          <button type="button" className="tekan gp-live" style={{ ...s.tombolLive, ...(live ? s.tombolLiveNyala : null) }} onClick={nyalakanLive} aria-pressed={live}>
             {IKON.lokasi}
             <span>{live ? t.goPosisiAktif : t.goPosisiku}</span>
           </button>
 
-          {konfirmasi ? (
+          <Hadir>
+          {konfirmasi && (
             <div key={sedangCari ? 'ringkas' : 'penuh'} className="gp-konfirmasi" style={sedangCari ? s.konfirmasiRingkas : s.kartuKonfirmasi}>
               {!sedangCari && (
                 <>
@@ -446,9 +450,11 @@ export default function GoPopup({ onClose, onSubmit }) {
                 <button type="button" className="tekan" style={s.tombolKonfirmasi} onClick={() => { setKonfirmasi(null); tutupKolom() }}>{t.goKonfirmasi}</button>
               </div>
             </div>
-          ) : (
-            !aktif && !lihatRute && <div style={s.labelPeta}>{labelPeta}</div>
           )}
+          </Hadir>
+          <Hadir>
+            {!konfirmasi && !aktif && !lihatRute && <div className="gp-label" style={s.labelPeta}>{labelPeta}</div>}
+          </Hadir>
         </div>
 
         <div className="gp-isi" style={s.isi}>

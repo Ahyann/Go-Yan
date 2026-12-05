@@ -113,8 +113,8 @@ function RuteGambar({ garis, onTergambar }) {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <Polyline ref={bayang} positions={garis} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
-      <Polyline ref={isi} positions={garis} pathOptions={{ color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+      <Polyline ref={bayang} positions={garis} pathOptions={{ className: 'gp-garis', color: '#04192A', weight: 9, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
+      <Polyline ref={isi} positions={garis} pathOptions={{ className: 'gp-garis', color: '#5ED0FF', weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }} interactive={false} />
     </>
   )
 }
