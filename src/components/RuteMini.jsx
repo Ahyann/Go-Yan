@@ -1,6 +1,9 @@
+import { jalurSejakJemput } from '../lib/rekamPerjalanan'
+
 // Gambar kecil bentuk rute untuk daftar riwayat. SVG murni (tanpa tile peta) supaya daftar tetap ringan saat dibuka.
 export default function RuteMini({ data, ikonAwal, lebar = 62, tinggi = 54, dariJemput = false }) {
-  const titik = data.jalur.length > 1 ? data.jalur : [data.jemput, data.antar].filter(Boolean)
+  const jalur = dariJemput ? jalurSejakJemput(data) : data.jalur
+  const titik = jalur.length > 1 ? jalur : [data.jemput, data.antar].filter(Boolean)
   const semua = [...titik, data.antar].filter(Boolean)
   if (semua.length === 0) return null
   const lat = semua.map((p) => p[0])

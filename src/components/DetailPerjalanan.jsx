@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useProfilIkon } from '../lib/useProfilIkon'
 import { STATUS_BAYAR, formatRupiah } from '../lib/constants'
 import { STATUS_OJEK, STATUS_DIAM, ambilStatusOjek } from '../lib/statusOjek'
-import { bacaPerjalanan, petaWaktu, teksJam, teksJarak } from '../lib/rekamPerjalanan'
+import { bacaPerjalanan, jalurSejakJemput, petaWaktu, teksJam, teksJarak } from '../lib/rekamPerjalanan'
 import RuteMini from './RuteMini.jsx'
 import { useRapikanRute } from '../lib/rapikanRute'
 
@@ -83,13 +83,20 @@ const ikonBerhenti = (warna, besar) => {
 }
 
 // peta mengikuti status yang dipilih: ruas jalan dibingkai, titik berhenti didekati
-function FokusPeta({ bagian, aktif, semua }) {
+function FokusPeta({ bagian, aktif, semua, putaran }) {
   const map = useMap()
   useEffect(() => {
-    if (!aktif) map.flyToBounds(semua, { padding: [48, 48], maxZoom: 17, duration: 0.6 })
-    else if (bagian?.garis) map.flyToBounds(L.latLngBounds(bagian.garis), { padding: [60, 60], maxZoom: 16, duration: 0.6 })
-    else if (bagian?.titik) map.flyTo(bagian.titik, 15, { duration: 0.6 })
-  }, [bagian, aktif])
+    const bingkai = () => {
+      if (!aktif) map.flyToBounds(semua, { padding: [48, 48], maxZoom: 17, duration: 0.6 })
+      else if (bagian?.garis) map.flyToBounds(L.latLngBounds(bagian.garis), { padding: [60, 60], maxZoom: 16, duration: 0.6 })
+      else if (bagian?.titik) map.flyTo(bagian.titik, 15, { duration: 0.6 })
+    }
+    bingkai()
+    // ukuran layar berubah (HP diputar, jendela diubah): rute dibingkai ulang supaya tidak terpotong
+    map.on('resize', bingkai)
+    return () => { map.off('resize', bingkai) }
+    // putaran: tombol putar rute juga mengembalikan peta sesudah digeser atau diperbesar
+  }, [bagian, aktif, putaran])
   return null
 }
 
@@ -121,7 +128,9 @@ export default function DetailPerjalanan({ item, asal, onTutup }) {
 
   const ojek = role === 'ojek'
   const ikonAwal = ojek ? ikonAhyan : ikonFajri
-  const jalur = useMemo(() => data.jalur.map((p) => [p[0], p[1]]), [data])
+  const seluruh = useMemo(() => data.jalur.map((p) => [p[0], p[1]]), [data])
+  // peta Ringkas akun penumpang mulai dari titik jemput; tab Waktu tetap memperlihatkan seluruh perjalanan ojek
+  const jalur = useMemo(() => (ojek ? data.jalur : jalurSejakJemput(data)).map((p) => [p[0], p[1]]), [data, ojek])
   const adaRute = jalur.length > 1
   const waktu = useMemo(() => petaWaktu(data), [data])
   const [pilih, setPilih] = useState(0) // status yang dijelaskan di peta pada tab Waktu
@@ -129,7 +138,8 @@ export default function DetailPerjalanan({ item, asal, onTutup }) {
   const statusPilih = data.status[pilih]
   // akun ojek mulai dari titik pertama rute, akun penumpang dari titik jemput
   const awal = ojek ? jalur[0] || data.jemput : data.jemput || jalur[0]
-  const batas = useMemo(() => L.latLngBounds([...jalur, data.jemput, data.antar].filter(Boolean)), [jalur, data])
+  const dilihat = tab === 'waktu' ? seluruh : jalur
+  const batas = useMemo(() => L.latLngBounds([...dilihat, data.jemput, data.antar].filter(Boolean)), [dilihat, data])
   const ikon = useMemo(() => ({ awal: ikonKarakter(ikonAwal), akhir: ikonTujuan(data.tempatAntar) }), [ikonAwal, data])
 
   function tutup() {
@@ -161,9 +171,9 @@ export default function DetailPerjalanan({ item, asal, onTutup }) {
           {petaSiap && (
             <MapContainer bounds={batas} boundsOptions={{ padding: [48, 48], maxZoom: 17 }} zoomControl={false} attributionControl={false} style={s.leaflet}>
               <TileLayer url={`https://api.maptiler.com/maps/streets-v4-dark/256/{z}/{x}/{y}.png?key=${import.meta.env.VITE_MAPTILER_KEY}`} maxZoom={20} />
-              {adaRute && <Polyline positions={jalur} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.85 }} interactive={false} />}
+              {adaRute && <Polyline positions={dilihat} pathOptions={{ color: '#04192A', weight: 9, opacity: 0.85 }} interactive={false} />}
               {adaRute && tab !== 'waktu' && <GarisRute posisi={jalur} putaran={putaran} />}
-              <FokusPeta bagian={dipilih} aktif={tab === 'waktu'} semua={batas} />
+              <FokusPeta bagian={dipilih} aktif={tab === 'waktu'} semua={batas} putaran={putaran} />
               {adaRute && tab === 'waktu' && waktu.garis.map((g, i) => (
                 <Polyline key={i} positions={g.titik} pathOptions={{ color: STATUS_OJEK[g.k]?.warna || '#5ED0FF', weight: 4, opacity: 0.35 }} interactive={false} />
               ))}

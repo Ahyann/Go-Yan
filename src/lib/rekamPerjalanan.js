@@ -137,6 +137,19 @@ export function bacaPerjalanan(r, lang) {
 export const teksJarak = (meter, lang) => `${(meter / 1000).toLocaleString(lang === 'id' ? 'id-ID' : 'en-US', { maximumFractionDigits: 1 })} km`
 export const teksJam = (t) => new Date(t).toTimeString().slice(0, 5)
 
+// Akun penumpang hanya melihat jalur sejak titik jemput. Bagian ojek menuju ke sana dipotong, supaya garisnya tidak
+// menjulur melewati ikon penumpang. Kalau jalurnya tidak pernah dekat titik jemput, jalur ditampilkan utuh.
+export function jalurSejakJemput(data) {
+  if (!data.jemput) return data.jalur
+  let mulai = 0
+  let terdekat = Infinity
+  data.jalur.forEach((p, i) => {
+    const j = jarakMeter(p, data.jemput)
+    if (j <= terdekat) { terdekat = j; mulai = i }
+  })
+  return terdekat > 300 || data.jalur.length - mulai < 2 ? data.jalur : data.jalur.slice(mulai)
+}
+
 // Susunan untuk peta tab Waktu: garis hanya untuk status yang berjalan, status diam menjadi titik berhenti
 export function petaWaktu(data) {
   const diam = (k) => STATUS_DIAM.includes(STATUS_OJEK[k]?.id)
