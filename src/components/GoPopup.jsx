@@ -87,7 +87,7 @@ export default function GoPopup({ onClose, onSubmit }) {
   // "Send to Ahyan", lalu panel naik dan peta bergeser ke bingkai baru. Batal dan kirim memakai urutan yang sama terbalik.
   const [tampil, setTampil] = useState(false)
   const [siap, setSiap] = useState(false) // tombol kirim baru bisa dipencet setelah transisi masuk selesai
-  // Urutan isi peta setelah popup muncul: 1 peta bergeser, 2 titik muncul, 3 peta zoom keluar ke rute lalu garis rute tergambar
+  // Urutan isi peta setelah popup muncul: 1 kamera langsung ke seluruh rute lalu garisnya tergambar, 2 titik muncul, 3 selesai
   const [tahap, setTahap] = useState(0)
   const lubangRef = useRef(null)
   const [menutup, setMenutup] = useState(false)
@@ -97,7 +97,7 @@ export default function GoPopup({ onClose, onSubmit }) {
     let r2 = 0
     const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setTampil(true)) })
     const b = setTimeout(() => setSiap(true), 620)
-    const urut = [[700, 1], [1700, 2], [2000, 3]].map(([ms, n]) => setTimeout(() => setTahap(n), ms))
+    const urut = [[350, 1], [1200, 2], [1500, 3]].map(([ms, n]) => setTimeout(() => setTahap(n), ms))
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(b); urut.forEach(clearTimeout) }
   }, [])
   const akhiri = (denganSuara) => {

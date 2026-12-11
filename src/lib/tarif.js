@@ -1,12 +1,10 @@
-import { RUMAH_FAJRI, TARIF_PER_RIDE, TITIK_TURUN } from './constants'
+import { RUMAH_FAJRI, TITIK_TURUN } from './constants'
 import { jarakMeter } from './rekamPerjalanan'
 
-// Tarif perjalanan: rute harian rumah dan Office selalu TARIF_PER_RIDE. Rute lain mengikuti jarak: di zona 6-8 km sama
-// dengan rute harian, di luar zona itu naik atau turun per km, dibulatkan ke ribuan, dan tidak pernah di bawah minimum.
-const ZONA_BAWAH_KM = 6
-const ZONA_ATAS_KM = 8
-const PER_KM = 3000
-const MINIMUM = 20000
+// Tarif perjalanan: rute harian rumah dan Office selalu TARIF_PER_RIDE. Rute lain dihitung per km seperti ojek online
+// (sekitar Rp2.750/km, 6 km kira-kira Rp16.500), dibulatkan ke Rp500 terdekat, dan tidak pernah di bawah minimum.
+const PER_KM = 2750
+const MINIMUM = 10000
 const DEKAT_METER = 500
 
 const dekat = (a, b) => Boolean(a && b) && jarakMeter(a, b) < DEKAT_METER
@@ -17,6 +15,5 @@ export function ruteHarian(jemput, antar, rumah = RUMAH_FAJRI) {
 
 export function tarifDariJarak(meter) {
   const km = meter / 1000
-  const tambah = km > ZONA_ATAS_KM ? (km - ZONA_ATAS_KM) * PER_KM : km < ZONA_BAWAH_KM ? -(ZONA_BAWAH_KM - km) * PER_KM : 0
-  return Math.max(MINIMUM, Math.round((TARIF_PER_RIDE + tambah) / 1000) * 1000)
+  return Math.max(MINIMUM, Math.round((km * PER_KM) / 500) * 500)
 }

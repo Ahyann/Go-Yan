@@ -111,14 +111,17 @@ function AppIsi() {
     const tanggal = tanggalLokalHariIni()
     // rekaman rute, status, dan chat diambil sebelum pesanan ditutup (chat dikosongkan begitu pesanan berakhir)
     const info = { tanggal, jam: new Date().toTimeString().slice(0, 5), aksi: permintaan.aksi, where: permintaan.where, tarif: Number(permintaan.tarif) || TARIF_PER_RIDE, rekaman: ambilRekaman(permintaan) }
-    await tandaiSelesai({ tanggal, tarif: info.tarif })
+    // Penulisan ke server tidak ditunggu: saat sinyal jelek, menunggu balasan server membuat pesanan belum terhapus
+    // sementara kartu MISSION COMPLETE sudah ditutup, lalu layar geser-selesai muncul lagi. Firestore dan RTDB
+    // menerapkan perubahan di HP seketika dan mengirimnya ke server begitu sinyal ada.
+    selesai().catch((err) => console.error('Gagal menutup pesanan:', err))
+    tandaiSelesai({ tanggal, tarif: info.tarif }).catch((err) => console.error('Gagal menandai selesai:', err))
     kirimNotifikasi(
       'penumpang',
       'Perjalanan Selesai! 🎉',
       `${permintaan.aksi === 'jemput' ? 'Jemput' : 'Antar'} · ${permintaan.where}`,
       'selesai'
     )
-    await selesai()
     hapusRekaman()
     return info
   }

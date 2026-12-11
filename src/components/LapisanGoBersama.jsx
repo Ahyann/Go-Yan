@@ -5,9 +5,8 @@ import { usePetaGo } from '../lib/petaGo'
 import { dekatIkon } from '../lib/tempatBerikon'
 
 // Lapisan popup GO di atas peta Home (lihat lib/petaGo.js). Dipasang di dalam MapContainer milik PetaStatus.
-// Urutan saat popup muncul: peta bergeser ke bingkai jemput-tujuan (tahap 1), titik muncul (2), lalu peta zoom keluar
-// ke seluruh rute dan garis rute tergambar dari awal ke akhir (3). Urutan rute yang sama dipakai setiap kali titik
-// baru dikonfirmasi ("Pakai titik ini"): zoom keluar dulu, baru garisnya tergambar.
+// Saat popup muncul kamera hanya bergerak sekali, langsung ke bingkai seluruh rute (tahap 1), lalu garis rute tergambar
+// dari awal ke akhir dan titiknya muncul. Urutan yang sama dipakai setiap kali titik baru dikonfirmasi ("Pakai titik ini").
 
 function ikonPin(warna) {
   return L.divIcon({
@@ -70,25 +69,29 @@ function IkutTitik({ titik, bebas, onGeser, pusatkan, animasi, lubang }) {
   return null
 }
 
-// Terbang halus (bukan loncat) ke bingkai yang memuat semua titik, dengan ruang untuk kolom cari di atas dan panel di bawah
+// Geser langsung (bukan terbang zoom-keluar-lalu-masuk, yang terlihat seperti mencari-cari) ke bingkai yang memuat semua titik,
+// dengan ruang untuk kolom cari di atas dan panel di bawah
 function terbangKe(map, lubang, titik, maxZoom) {
   const g = ukurLubang(map, lubang)
-  map.flyToBounds(L.latLngBounds(titik), {
+  map.fitBounds(L.latLngBounds(titik), {
     paddingTopLeft: [32, g.atas + 130],
     paddingBottomRight: [32, g.bawah + 50],
     maxZoom,
-    duration: 1.1,
+    animate: true,
+    duration: 0.55,
+    easeLinearity: 0.2,
   })
 }
 
-// Setelah popup muncul, peta bergeser dari tampilan yang tadi dipakai ke bingkai jemput-tujuan
+// Begitu popup terbuka, peta langsung bergerak ke bingkai jemput-tujuan tanpa menunggu rute dari server. Rute yang datang
+// kemudian hanya menyesuaikan sedikit (bingkainya hampir sama), jadi kamera tidak menunggu lalu mencari-cari.
 function GeserAwal({ a, b, aktif, lubang }) {
   const map = useMap()
   const sudah = useRef(false)
   useEffect(() => {
     if (!aktif || sudah.current || !a || !b) return
     sudah.current = true
-    terbangKe(map, lubang, [a, b], 16)
+    terbangKe(map, lubang, [a, b], 17)
   }, [aktif, a, b, map]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
@@ -135,7 +138,7 @@ function RuteTampil({ garis, lubang, onTergambar }) {
       setTampil(true)
     }
     // Kalau bingkainya sudah pas, peta tidak bergerak dan moveend tidak datang; cadangan ini tetap menggambar garisnya
-    const cadangan = setTimeout(gambar, 1500)
+    const cadangan = setTimeout(gambar, 900)
     map.on('moveend', gambar)
     terbangKe(map, lubang, garis, 17)
     return () => {
@@ -174,7 +177,7 @@ export default function LapisanGoBersama() {
       {posisiSaya && ikonSaya && <Marker position={posisiSaya} icon={ikonSaya} interactive={false} zIndexOffset={400} />}
       {tahap >= 2 && jemput?.titik && kolomKonfirmasi !== 'jemput' && !dekatIkon(jemput.titik, adaIkon) && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
       {tahap >= 2 && antar?.titik && kolomKonfirmasi !== 'antar' && !dekatIkon(antar.titik, adaIkon) && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
-      {lihatRute && tahap >= 3 && <RuteTampil garis={rute.garis} lubang={lubang} onTergambar={onTergambar} />}
+      {lihatRute && tahap >= 1 && <RuteTampil garis={rute.garis} lubang={lubang} onTergambar={onTergambar} />}
       <GeserAwal a={jemput?.titik} b={antar?.titik} aktif={tahap >= 1} lubang={lubang} />
       <IkutTitik animasi={siap} titik={titikFokus} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={onGeser} lubang={lubang} />
       <LihatPosisi posisi={posisiSaya} sinyal={sinyalLihat} lubang={lubang} />
