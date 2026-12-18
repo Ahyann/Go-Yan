@@ -114,8 +114,8 @@ function AppIsi() {
     // Penulisan ke server tidak ditunggu: saat sinyal jelek, menunggu balasan server membuat pesanan belum terhapus
     // sementara kartu MISSION COMPLETE sudah ditutup, lalu layar geser-selesai muncul lagi. Firestore dan RTDB
     // menerapkan perubahan di HP seketika dan mengirimnya ke server begitu sinyal ada.
-    selesai().catch((err) => console.error('Gagal menutup pesanan:', err))
     tandaiSelesai({ tanggal, tarif: info.tarif }).catch((err) => console.error('Gagal menandai selesai:', err))
+    selesai().catch((err) => console.error('Gagal menutup pesanan:', err))
     kirimNotifikasi(
       'penumpang',
       'Perjalanan Selesai! 🎉',

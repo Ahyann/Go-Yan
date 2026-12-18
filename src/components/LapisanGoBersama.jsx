@@ -85,14 +85,15 @@ function terbangKe(map, lubang, titik, maxZoom) {
 
 // Begitu popup terbuka, peta langsung bergerak ke bingkai jemput-tujuan tanpa menunggu rute dari server. Rute yang datang
 // kemudian hanya menyesuaikan sedikit (bingkainya hampir sama), jadi kamera tidak menunggu lalu mencari-cari.
-function GeserAwal({ a, b, aktif, lubang }) {
+function GeserAwal({ a, b, aktif, adaRute, lubang }) {
   const map = useMap()
   const sudah = useRef(false)
   useEffect(() => {
     if (!aktif || sudah.current || !a || !b) return
     sudah.current = true
-    terbangKe(map, lubang, [a, b], 17)
-  }, [aktif, a, b, map]) // eslint-disable-line react-hooks/exhaustive-deps
+    // rutenya sudah ada (datang sebelum peta mulai bergerak): RuteTampil yang membingkai, jangan ditimpa garis lurus
+    if (!adaRute) terbangKe(map, lubang, [a, b], 17)
+  }, [aktif, adaRute, a, b, map]) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }
 
@@ -178,7 +179,7 @@ export default function LapisanGoBersama() {
       {tahap >= 2 && jemput?.titik && kolomKonfirmasi !== 'jemput' && !dekatIkon(jemput.titik, adaIkon) && <Marker position={jemput.titik} icon={PIN_JEMPUT} interactive={false} zIndexOffset={600} />}
       {tahap >= 2 && antar?.titik && kolomKonfirmasi !== 'antar' && !dekatIkon(antar.titik, adaIkon) && <Marker position={antar.titik} icon={PIN_ANTAR} interactive={false} zIndexOffset={600} />}
       {lihatRute && tahap >= 1 && <RuteTampil garis={rute.garis} lubang={lubang} onTergambar={onTergambar} />}
-      <GeserAwal a={jemput?.titik} b={antar?.titik} aktif={tahap >= 1} lubang={lubang} />
+      <GeserAwal a={jemput?.titik} b={antar?.titik} aktif={tahap >= 1} adaRute={lihatRute} lubang={lubang} />
       <IkutTitik animasi={siap} titik={titikFokus} bebas={Boolean(konfirmasi)} pusatkan={konfirmasi?.pusat} onGeser={onGeser} lubang={lubang} />
       <LihatPosisi posisi={posisiSaya} sinyal={sinyalLihat} lubang={lubang} />
     </>
