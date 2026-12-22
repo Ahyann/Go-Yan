@@ -303,13 +303,21 @@ export default function PetaLokasiPenumpang({
     }
   }, [posisiSayaMarker, posisiPenumpangMarker, mode]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Panah arah gerak di ikon sendiri (mode UTARA, atau mode ARAH saat peta sedang digeser). Sudutnya dibuat terus
-  // bertambah supaya melewati 360 derajat tidak memutar panah satu putaran penuh.
+  // Panah arah gerak di ikon sendiri, selalu tampil selama arahnya diketahui. Mode UTARA: panah berputar mengikuti arah
+  // motor. Mode ARAH saat peta ikut berputar: petanya yang berputar dan ikon ditegakkan, jadi panah tetap menunjuk ke
+  // atas layar (arah hadap kita). Sudutnya dibuat terus bertambah supaya melewati 360 derajat tidak memutar panah
+  // satu putaran penuh.
   useEffect(() => {
     const el = bubbleSaya.marker?.getElement()?.querySelector('[data-arah]')
     if (!el) return
-    if (arahMotor == null || (mode === 'arah' && ikut)) {
+    if (arahMotor == null) {
       el.style.opacity = '0'
+      return
+    }
+    if (mode === 'arah' && ikut) {
+      arahTampilRef.current = null
+      el.style.transform = 'rotate(0deg)'
+      el.style.opacity = '1'
       return
     }
     const lama = arahTampilRef.current
